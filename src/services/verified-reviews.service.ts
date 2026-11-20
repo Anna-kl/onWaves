@@ -12,11 +12,12 @@ import {
 export class VerifiedReviewsService {
   private readonly base = environment.Uri;
   private readonly reviews = this.base + 'reviews/';
+  private readSequence = 0;
 
   constructor(private http: HttpClient, private cookies: CookieService) {}
 
   eligibility(recordId: string): Observable<ReviewEligibility> {
-    return this.http.get<ReviewEligibility>(this.base + 'records/' + recordId + '/review-eligibility', this.auth());
+    return this.freshRead<ReviewEligibility>(this.base + 'records/' + recordId + '/review-eligibility');
   }
 
   requestAttendance(recordId: string): Observable<unknown> {
@@ -48,7 +49,7 @@ export class VerifiedReviewsService {
   }
 
   own(id: string): Observable<OwnReview> {
-    return this.http.get<OwnReview>(this.reviews + id, this.auth()).pipe(map(review => ({
+    return this.freshRead<OwnReview>(this.reviews + id).pipe(map(review => ({
       ...review,
       media: (review.media ?? []).map(file => ({
         ...file, url: reviewMediaUrl(file.url), thumbnailUrl: reviewMediaUrl(file.thumbnailUrl),
@@ -99,7 +100,7 @@ export class VerifiedReviewsService {
   }
 
   mediaState(id: string): Observable<ReviewMediaView> {
-    return this.http.get<ReviewMediaView>(this.reviews + 'media/uploads/' + id, this.auth());
+    return this.freshRead<ReviewMediaView>(this.reviews + 'media/uploads/' + id);
   }
 
   removeDraft(id: string): Observable<unknown> {
@@ -109,6 +110,12 @@ export class VerifiedReviewsService {
   private auth(): { headers: HttpHeaders } {
     const token = this.cookies.get('auth-token-ocpio');
     return { headers: token ? new HttpHeaders({ Authorization: 'Bearer ' + token }) : new HttpHeaders() };
+  }
+
+  private freshRead<T>(url: string): Observable<T> {
+    // Angular 16's transfer cache can remain active while the app has pending timers.
+    // These authenticated, mutable reads must never reuse a previous edit or processing state.
+    return this.http.get<T>(url, { ...this.auth(), params: { read: `${Date.now()}-${++this.readSequence}` } });
   }
 }
 

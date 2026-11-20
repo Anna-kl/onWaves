@@ -10,6 +10,7 @@ export interface CalculatorOrder { quoteId: string; revision: number; masterId: 
 @Injectable({ providedIn: 'root' })
 export class CalculatorOrdersService {
   private readonly base = environment.Uri;
+  private readSequence = 0;
   constructor(private http: HttpClient, private cookies: CookieService) {}
   get loggedIn(): boolean { return !!this.cookies.get('auth-token-ocpio'); }
   private headers(token?: string, key?: string): HttpHeaders {
@@ -19,8 +20,9 @@ export class CalculatorOrdersService {
     if (key) headers = headers.set('Idempotency-Key', key);
     return headers;
   }
-  preview(id: string, token: string, useCoupon: boolean) { return this.http.get<OrderPreview | CalculatorOrder>(`${this.base}calculators/quotes/${id}/booking`, { headers: this.headers(token), params: { useCoupon } }); }
+  private freshRead() { return `${Date.now()}-${++this.readSequence}`; }
+  preview(id: string, token: string, useCoupon: boolean) { return this.http.get<OrderPreview | CalculatorOrder>(`${this.base}calculators/quotes/${id}/booking`, { headers: this.headers(token), params: { useCoupon, read: this.freshRead() } }); }
   request(id: string, token: string, input: object, key: string) { return this.http.post<CalculatorOrder>(`${this.base}calculators/quotes/${id}/booking`, input, { headers: this.headers(token, key) }); }
-  list(master?: string) { return this.http.get<CalculatorOrder[]>(this.base + (master ? `calculator-orders/master/${master}` : 'calculator-orders/mine'), { headers: this.headers() }); }
+  list(master?: string) { return this.http.get<CalculatorOrder[]>(this.base + (master ? `calculator-orders/master/${master}` : 'calculator-orders/mine'), { headers: this.headers(), params: { read: this.freshRead() } }); }
   change(order: CalculatorOrder, action: string, key: string, confirmFinalPrice = false) { return this.http.post<CalculatorOrder>(`${this.base}calculator-orders/${order.quoteId}/${action}`, { expectedRevision: order.revision, confirmFinalPrice }, { headers: this.headers(undefined, key) }); }
 }
