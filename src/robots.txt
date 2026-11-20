@@ -16,6 +16,8 @@ User-agent: *
 Disallow: /ba-edit/
 Disallow: /profilebisacc/
 Disallow: /cabinet-ba
+Disallow: /calculator-order/
+Disallow: /calculator-orders
 Disallow: /profile-user/
 Disallow: /page-user/
 Disallow: /notification/

@@ -37,6 +37,7 @@ const routes: Routes = [
       { path: 'galereya', component: GalereyaComponent },
       { path: 'uslugi', component: UslugiComponent },
       { path: 'promo', component: PromoComponent },
+      { path: 'orders', loadComponent: () => import('../calculator-orders/calculator-orders.component').then(m => m.CalculatorOrdersComponent) },
       { path: 'promo/template', component: PromoTemplateComponent },
       { path: 'promo/edit', component: PromoEditorComponent },
       { path: 'promo/edit/:offerId', component: PromoEditorComponent },

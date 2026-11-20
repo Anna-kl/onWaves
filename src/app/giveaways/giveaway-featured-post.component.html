@@ -1,11 +1,11 @@
-<article class="draw-post" aria-labelledby="draw-post-title" *ngIf="post as item">
-  <header class="draw-post__header">
+<article class="draw-post" [class.draw-post--video-only]="videoOnly" [attr.aria-labelledby]="videoOnly ? null : 'draw-post-title'" *ngIf="post as item">
+  <header class="draw-post__header" *ngIf="!videoOnly">
     <p class="draw-post__eyebrow">OnWaves × {{ campaign.master.name || 'Мастер' }}</p>
     <h2 id="draw-post-title">{{ item.title }}</h2>
     <p class="draw-post__subtitle" *ngIf="item.subtitle">{{ item.subtitle }}</p>
     <p class="draw-post__status" role="status">{{ status }}</p>
   </header>
-  <div class="draw-post__grid">
+  <div class="draw-post__grid" *ngIf="!videoOnly">
     <figure class="draw-post__cover" *ngIf="item.imageUrl && !imageFailed; else neutralCover">
       <img [src]="item.imageUrl" [alt]="item.imageAlt || 'Карточка розыгрыша'" width="1122" height="1402" decoding="async" (error)="imageFailed=true" />
     </figure>

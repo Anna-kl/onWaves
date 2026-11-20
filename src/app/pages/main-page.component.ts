@@ -174,7 +174,7 @@ export class MainPageComponent implements OnInit, AfterViewInit {
     // Цены — отдельные запросы прайса на каждого мастера; на сервере их не ждём.
     this.prices$ = this.isBrowser
       ? this.masters$.pipe(
-        switchMap(list => merge(...list.filter(m => m.hasCardDetails && m.bookingEnabled).map(m => this.showcase.getMinPrice(m.id, m.priceText).pipe(
+        switchMap(list => merge(...list.filter(m => m.hasCardDetails && m.bookingEnabled).map(m => this.showcase.getMinPrice(m.id, m.priceText, m.priceServiceNames).pipe(
           map(price => ({ id: m.id, price }))
         )))),
         scan((acc, { id, price }) => ({ ...acc, [id]: price }), {} as Record<string, HomePrice | null>),

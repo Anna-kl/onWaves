@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { Subject, catchError, forkJoin, of, takeUntil } from 'rxjs';
 import { CalculatorAnswerKind } from '../../../DTO/enums/calculatorAnswerKind';
 import { WelcomeCouponMe, WelcomeOffer, WelcomeQuote } from '../../../DTO/views/promo/welcome-coupon';
@@ -149,6 +150,7 @@ export class CalculatorPlayerComponent implements OnInit, OnChanges, AfterViewIn
     private readonly api: CalculatorService,
     private readonly analytics: AnalyticsService,
     private readonly coupons: WelcomeCouponService,
+    private readonly router: Router,
     private readonly host: ElementRef<HTMLElement>,
     @Inject(PLATFORM_ID) private readonly platformId: object,
     @Inject(DOCUMENT) private readonly document: Document,
@@ -222,6 +224,13 @@ export class CalculatorPlayerComponent implements OnInit, OnChanges, AfterViewIn
   @HostListener('document:keydown.escape')
   onEscape(): void {
     this.close();
+  }
+
+  goOrder(): void {
+    if (!this.state?.quoteId || !this.token || !isPlatformBrowser(this.platformId)) return;
+    sessionStorage.setItem('ow-order-token:' + this.state.quoteId, this.token);
+    this.closed.emit();
+    void this.router.navigate(['/calculator-order', this.state.quoteId]);
   }
 
   close(event?: Event): void {

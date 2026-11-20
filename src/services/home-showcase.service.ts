@@ -37,6 +37,7 @@ export interface HomeMaster {
   initial: string;
   feedAlbums?: string[];
   priceText?: string;
+  priceServiceNames?: string[];
   showPromo: boolean;
   hasCardDetails: boolean;
   bookingEnabled: boolean;
@@ -177,11 +178,12 @@ export class HomeShowcaseService {
   }
 
   /** Минимальная цена по прайсу мастера. null — прайс пустой или не загрузился. */
-  getMinPrice(profileId: string, fixed?: string): Observable<HomePrice | null> {
+  getMinPrice(profileId: string, fixed?: string, selectedServiceNames?: string[]): Observable<HomePrice | null> {
     if (fixed) {
       return of({ text: fixed, value: 0 });
     }
-    let cached = this.prices.get(profileId);
+    const key = `${profileId}:${(selectedServiceNames ?? []).slice().sort().join('|')}`;
+    let cached = this.prices.get(key);
     if (!cached) {
       cached = forkJoin({
         loose: this.http.get<Service[]>(`${this.api}services/without-group/${profileId}`)
@@ -197,11 +199,12 @@ export class HomeShowcaseService {
             ? forkJoin(inGroups).pipe(map(parts => [...(loose ?? []), ...parts.flat()]))
             : of(loose ?? []);
         }),
-        map(services => this.minPrice(services)),
+        map(services => this.minPrice(selectedServiceNames?.length
+          ? services.filter(s => selectedServiceNames.includes(s.name)) : services)),
         catchError(() => of(null)),
         shareReplay({ bufferSize: 1, refCount: false })
       );
-      this.prices.set(profileId, cached);
+      this.prices.set(key, cached);
     }
     return cached;
   }
@@ -355,6 +358,7 @@ export class HomeShowcaseService {
       initial: title.charAt(0).toUpperCase(),
       feedAlbums: cfg?.feedAlbums,
       priceText: cfg?.priceText,
+      priceServiceNames: cfg?.priceServiceNames,
       showPromo: cfg?.showPromo !== false,
       hasCardDetails: !!cfg,
       bookingEnabled: p.bookingEnabled === true,

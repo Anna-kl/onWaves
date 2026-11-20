@@ -187,6 +187,10 @@ export function parseClock(value: string, allowEndOfDay = false): IViewTime | nu
   return { hour: match[1], minutes: match[2] };
 }
 
+export function normalizeScheduleEndInput(value: string): string {
+  return value === '00:00' ? '24:00' : value;
+}
+
 export function hoursLabel(day: { isDayOff: boolean; work: IViewPeriod | null }): string {
   if (day.isDayOff || !day.work) {
     return 'Выходной';

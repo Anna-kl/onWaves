@@ -85,6 +85,13 @@ describe('Редактор графика', () => {
     return fixture;
   }
 
+  function enterTime(fixture: ComponentFixture<unknown>, selector: string, value: string): void {
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
   it('показывает поля времени, несмотря на глобальный label > input', async () => {
     const fixture = openDay();
     await fixture.whenStable();
@@ -120,6 +127,20 @@ describe('Редактор графика', () => {
     fixture.componentInstance.save('day');
     expect(fixture.componentInstance.workError).toContain('позже');
     expect(schedules.saveDay).not.toHaveBeenCalled();
+  });
+
+  it('сохраняет вручную введённые 00:00 как окончание рабочей даты', async () => {
+    const fixture = openDay();
+    await fixture.whenStable();
+    enterTime(fixture, 'input[aria-label="Конец дня"]', '00:00');
+    await fixture.whenStable();
+    const midnight = fixture.nativeElement.querySelector('.midnight-choice');
+    expect(midnight.textContent).toContain('До 00:00 (начало следующего дня)');
+    expect(midnight.querySelector('input').checked).toBeTrue();
+
+    fixture.componentInstance.save('day');
+
+    expect(schedules.saveDay.calls.mostRecent().args[1].work).toEqual(period('10:00', '24:00'));
   });
 
   it('требует заполнить добавленный перерыв и проверяет пределы дня', () => {
@@ -319,6 +340,25 @@ describe('Редактор графика', () => {
     component.save();
     expect(schedules.saveTemplate.calls.mostRecent().args[1].weekdays[0].work).toEqual(period('10:00', '18:30'));
     expect(schedules.saveTemplate.calls.mostRecent().args[1].confirmed).toBeTrue();
+  });
+
+  it('в постоянном графике различает 00:00 начала суток и 00:00 окончания', async () => {
+    template.weekdays[0].break = period('22:00', '23:00');
+    const fixture = TestBed.createComponent(GrafikTemplateComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.toggleOpen(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const workEnd = 'input[aria-label$=": конец приёма"]';
+    enterTime(fixture, 'input[aria-label$=": начало приёма"]', '00:00');
+    enterTime(fixture, workEnd, '00:00');
+    enterTime(fixture, 'input[aria-label$=": конец перерыва"]', '00:00');
+    fixture.componentInstance.save();
+
+    const monday = schedules.saveTemplate.calls.mostRecent().args[1].weekdays[0];
+    expect(monday.work).toEqual(period('00:00', '24:00'));
+    expect(monday.break).toEqual(period('22:00', '24:00'));
+    expect(fixture.nativeElement.querySelector(workEnd).disabled).toBeFalse();
   });
 
   it('сохраняет перерыв постоянного графика и не даёт вынести его за часы приёма', () => {

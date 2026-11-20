@@ -85,8 +85,8 @@ export class VerifiedReviewsService {
     return this.http.post(this.reviews + id + '/report', { text: reason }, this.auth());
   }
 
-  initiateUpload(recordId: string, kind: ReviewMediaView['kind']): Observable<ReviewMediaView> {
-    return this.http.post<ReviewMediaView>(this.reviews + 'media/uploads/initiate', { recordId, kind }, this.auth());
+  initiateUpload(recordId: string, kind: ReviewMediaView['kind'], replaceMediaId?: string): Observable<ReviewMediaView> {
+    return this.http.post<ReviewMediaView>(this.reviews + 'media/uploads/initiate', { recordId, kind, replaceMediaId }, this.auth());
   }
 
   upload(ticket: ReviewMediaView, file: File): Observable<HttpEvent<ReviewMediaView>> {

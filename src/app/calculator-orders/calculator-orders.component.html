@@ -1,0 +1,36 @@
+<section class="orders">
+  <p class="orders__eyebrow">OnWaves · Заказы</p>
+  <h1 *ngIf="!master">{{ quoteId ? 'Проверьте заказ' : 'Мои заказы по сметам' }}</h1>
+  <h2 *ngIf="master">Заказы по сметам</h2>
+  <p>Заказ по полной смете согласуется отдельно от бесплатного замера. Дату выполнения вы согласуете с мастером.</p>
+  <div class="orders__tools"><a routerLink="/calculator-orders" *ngIf="quoteId">Мои заказы</a><button type="button" (click)="load()" [disabled]="busy">Обновить</button></div>
+  <p role="status" *ngIf="busy">Проверяем условия…</p>
+  <p class="orders__error" role="alert" *ngIf="error">{{ error }}</p>
+  <button type="button" class="orders__primary" *ngIf="!api.loggedIn" (click)="login()">Войти для оформления заказа</button>
+  <section *ngIf="preview as p" class="orders__card">
+    <h2>Смета заказа</h2>
+    <ul><li *ngFor="let row of p.rows"><span>{{ row.label }} <small>{{ row.quantity }} {{ unit(row.unit) }}</small><details *ngIf="row.giftNote"><summary>Условия подарка</summary><small>{{ row.giftNote }}</small></details></span><b>{{ row.amount | number:'1.0-2' }} ₽</b></li></ul>
+    <dl><div><dt>Услуги до скидок</dt><dd>{{ p.originalAmount | number:'1.0-2' }} ₽</dd></div>
+      <div><dt>Подарок мастера</dt><dd>−{{ p.giftDiscountAmount | number:'1.0-2' }} ₽</dd></div>
+      <div><dt>Купон</dt><dd>−{{ p.couponDiscountAmount | number:'1.0-2' }} ₽</dd></div>
+      <div class="orders__total"><dt>К оплате мастеру</dt><dd>{{ p.amountIsFrom ? 'от ' : '' }}{{ p.total | number:'1.0-2' }} ₽</dd></div></dl>
+    <label *ngIf="p.couponStatus === 'available'"><input type="checkbox" [(ngModel)]="useCoupon" (ngModelChange)="load()" [disabled]="busy"> Применить доступный купон</label>
+    <p class="orders__note" *ngIf="p.couponStatus !== 'available'">{{ p.couponStatus === 'login_required' ? 'После входа проверим ваш купон.' : 'Купон сейчас недоступен по условиям программы. Заказ можно оформить без него.' }}</p>
+    <p *ngIf="p.amountIsFrom" class="orders__note">Стоимость указана «от». Состав и дополнительные работы согласуйте с мастером до начала выполнения.</p>
+    <label><input type="checkbox" [(ngModel)]="consent" [disabled]="busy"> Я согласен с составом сметы и показанными условиями.</label>
+    <button type="button" class="orders__primary" (click)="request()" [disabled]="busy || !consent || !api.loggedIn">Отправить заказ мастеру</button>
+    <p class="orders__note">При отправке доступный купон резервируется на этот заказ. При отмене до выполнения он освобождается по своим условиям.</p>
+  </section>
+  <section *ngFor="let order of orders" class="orders__card">
+    <h2>{{ status(order) }}</h2><p class="orders__note">Смета № {{ order.quoteId.slice(0,8) }}</p>
+    <p>{{ master ? order.clientName || 'Клиент' : order.masterName }} <a *ngIf="master && order.clientPhone" [href]="'tel:' + order.clientPhone">{{ order.clientPhone }}</a></p>
+    <ul><li *ngFor="let row of order.summary.rows"><span>{{ row.label }}<details *ngIf="row.giftNote"><summary>Условия подарка</summary><small>{{ row.giftNote }}</small></details></span><b>{{ row.amount | number:'1.0-2' }} ₽</b></li></ul>
+    <dl><div><dt>Подарок</dt><dd>−{{ order.summary.giftDiscountAmount | number:'1.0-2' }} ₽</dd></div><div><dt>{{ order.status === 3 ? 'Купон использован' : order.status === 2 ? 'Резерв купона освобождён' : 'Купон зарезервирован' }}</dt><dd>{{ order.summary.couponDiscountAmount | number:'1.0-2' }} ₽</dd></div>
+    <div class="orders__total"><dt>Сумма по смете</dt><dd>{{ order.summary.amountIsFrom ? 'от ' : '' }}{{ order.summary.total | number:'1.0-2' }} ₽</dd></div></dl>
+    <label *ngIf="master && order.status === 0"><input type="checkbox" [(ngModel)]="finalPriceConfirmed[order.quoteId]" [disabled]="busy"> Подтверждаю состав и окончательную сумму этой сметы. При изменении работ согласую с клиентом новую смету.</label>
+    <div class="orders__actions"><button *ngIf="master && order.status === 0" class="orders__primary" [disabled]="busy || !finalPriceConfirmed[order.quoteId]" (click)="change(order, 'accept')">Принять заказ</button>
+      <button *ngIf="master && order.status === 1" class="orders__primary" [disabled]="busy" (click)="change(order, 'complete')">Подтвердить выполнение</button>
+      <button *ngIf="order.status === 0 || order.status === 1" [disabled]="busy" (click)="change(order, 'cancel')">Отменить заказ</button></div>
+  </section>
+  <p *ngIf="!busy && !preview && !orders.length && api.loggedIn && !error">Заказов по сметам пока нет.</p>
+</section>

@@ -12,6 +12,7 @@
 					</div>
 				</div>
 				<app-notification-channels-banner class="w100" [profileId]="id"></app-notification-channels-banner>
+                <a [routerLink]="['/ba-edit', id, 'orders']" class="btn-transparent" style="min-height:44px;margin:12px 0">Заказы по сметам</a>
 				<app-menueditbaprofile class="w100" [chooseMainMenu]="menu"></app-menueditbaprofile>
         			<router-outlet class="w100"></router-outlet>
 			</div>

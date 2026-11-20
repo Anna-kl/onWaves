@@ -21,6 +21,8 @@ export interface HomeCardDetails {
    * а не сам потолок. Сверено со страницей мастера 27.09.2026; поменялся прайс — поправь.
    */
   priceText?: string;
+  /** Select advertised core services while their current amounts still come from the API price list. */
+  priceServiceNames?: string[];
   /** false — акции с промо-страницы мастера на главную не выводим (у Mary это косметология). */
   showPromo?: boolean;
 }
@@ -37,7 +39,7 @@ export const HOME_CARD_DETAILS: HomeCardDetails[] = [
   { link: 'permanent_ozery', title: 'Брови, ресницы и перманент',
     tags: ['Перманент бровей и губ', 'Ламинирование ресниц'], feedAlbums: ['Брови', 'Губы', 'Веки и ресницы', 'Ролики'] },
   { link: 'cellings', title: 'Натяжные потолки',
-    tags: ['Замер бесплатно', 'Гарантия 10 лет'], priceText: 'от 900\u00a0₽/м²' },
+    tags: ['Замер бесплатно', 'Гарантия 10 лет'], priceServiceNames: ['Матовый натяжной потолок', 'Глянцевый натяжной потолок'] },
   { link: 'plumber', title: 'Сантехник и мастер на час',
     tags: ['Смесители и раковины', 'Мелкие заказы'] },
   { link: 'conditioner-master', title: 'Кондиционеры',

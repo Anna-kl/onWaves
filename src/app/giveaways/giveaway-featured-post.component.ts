@@ -10,6 +10,7 @@ import { CommonComponentsModule } from '../common/common.module';
   templateUrl:'./giveaway-featured-post.component.html',styleUrls:['./giveaway-featured-post.component.scss']})
 export class GiveawayFeaturedPostComponent implements OnChanges {
   @Input() campaign!: GiveawayCampaign;
+  @Input() videoOnly=false;
   imageFailed=false; videoFailed=false; loadingMore=false; registryError=false;
   participants:GiveawayFeaturedParticipant[]=[];
   nextAfter:number|null=null;

@@ -15,7 +15,7 @@
     {{ loadError || 'Открываем отзыв…' }}
   </div>
   <ng-template #fields>
-    <form (ngSubmit)="save()">
+    <form class="review-form" (ngSubmit)="save()">
       <div class="modal-body review-fields">
         <div>
           <strong>{{ name }}</strong>
@@ -56,12 +56,19 @@
                 [poster]="item.file ? '' : (item.media?.thumbnailUrl ?? '')" controls playsinline preload="metadata"
                 aria-label="Предпросмотр видео"></video>
             </div>
-            <span>{{ item.name }}</span>
+            <span class="review-file-name" [title]="item.name">{{ item.name }}</span>
+            <small *ngIf="item.replacement" role="status">{{ item.replacement.state === 'processing' ? 'Проверяем замену…' : 'Загружаем замену…' }} Прежний файл сохранён до завершения.</small>
             <small *ngIf="item.state === 'uploading'">Загружаем{{ item.progress === null ? '…' : ' · ' + item.progress + '%' }}</small>
             <small *ngIf="item.state === 'processing'">Проверяем файл…</small>
             <small *ngIf="item.error" role="alert">{{ item.error }}</small>
             <button type="button" class="btn-transparent" *ngIf="item.state === 'rejected' && item.file" [disabled]="busy" (click)="upload(item)">Повторить</button>
-            <button type="button" class="btn-transparent" [disabled]="busy" (click)="removeAttachment(item)">Убрать</button>
+            <div class="review-media-actions">
+              <label class="review-change" [class.review-change-disabled]="busy || !!item.replacement || item.state === 'uploading' || item.state === 'processing'">Изменить
+                <input type="file" [accept]="item.kind === 'photo' ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp' : '.mp4,.mov,video/mp4,video/quicktime'"
+                  [disabled]="busy || !!item.replacement || item.state === 'uploading' || item.state === 'processing'" (change)="replaceFile(replacement, item)" #replacement>
+              </label>
+              <button type="button" class="review-remove" [disabled]="busy || !!item.replacement" (click)="removeAttachment(item)" [attr.aria-label]="'Удалить вложение ' + item.name">Удалить вложение</button>
+            </div>
           </li>
         </ul>
         <label *ngIf="attachments.length" class="review-consent">

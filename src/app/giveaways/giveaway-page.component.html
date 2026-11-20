@@ -106,6 +106,7 @@
         <a *ngIf="item.rulesUrl" [href]="item.rulesUrl" target="_blank" rel="noopener noreferrer">Открыть правила</a>
       </section>
 
+      <app-giveaway-featured-post *ngIf="item.featuredPost" [campaign]="item" [videoOnly]="true"></app-giveaway-featured-post>
       <button *ngIf="vkEntry" type="button" class="gw-link" (click)="enterCabinet()">Победили? Войдите с указанным организатору номером, чтобы увидеть приз</button>
     </article>
   </div>

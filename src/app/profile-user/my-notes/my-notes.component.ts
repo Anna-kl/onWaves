@@ -14,7 +14,7 @@ import {getAddressProfile} from "../../../helpers/common/address";
 import {resolveAvatarUrl} from "../../../helpers/common/avatar1";
 import {IViewBusinessProfile} from "../../DTO/views/business/IViewBussinessProfile";
 import {PaymentMethodType} from "../../DTO/enums/paymentMethodType";
-import {Observable} from "rxjs";
+import {Observable, catchError, forkJoin, map, of, switchMap, tap} from "rxjs";
 import {stringToTime} from "../../../helpers/dateUtils/dateUtils";
 
 import { getPriceService, getPriceString } from 'src/helpers/common/price.helpers';
@@ -53,7 +53,12 @@ export class MyNotesComponent implements OnInit {
   }
 
   public async getListRecords(){
-    this.records$ =  this._apiRecords.getUserRecords(this.id!, new Date().toLocaleString());
+    this.records$ = this._apiRecords.getUserRecords(this.id!, new Date().toLocaleString()).pipe(
+      switchMap(records => {
+        const checks = (records ?? []).filter(record => this.canCheckReview(record)).map(record => this.reviewState(record));
+        return (checks.length ? forkJoin(checks) : of([])).pipe(map(() => records));
+      }),
+    );
 
   }
 
@@ -117,16 +122,25 @@ export class MyNotesComponent implements OnInit {
   }
 
   checkReview(record: IViewRecordUser): void {
+    if (!this.canCheckReview(record)) return;
+    this.reviewState(record).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  private canCheckReview(record: IViewRecordUser): boolean {
     if (record.status !== RecordStatus.Success && record.status !== RecordStatus.InWork && record.status !== RecordStatus.Pending
-      && record.status !== RecordStatus.Confirm && !record.isHasReview) return;
+      && record.status !== RecordStatus.Confirm && !record.isHasReview) return false;
+    return true;
+  }
+
+  private reviewState(record: IViewRecordUser): Observable<unknown> {
     const requested = this.reviewActions[record.id]?.attendanceRequested;
     this.reviewActions[record.id] = { loading: true, attendanceRequested: requested };
-    this.reviews.eligibility(record.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: eligibility => this.reviewActions[record.id] = { loading: false, eligibility, attendanceRequested: requested },
-      error: error => this.reviewActions[record.id] = {
+    return this.reviews.eligibility(record.id).pipe(
+      tap(eligibility => this.reviewActions[record.id] = { loading: false, eligibility, attendanceRequested: requested }),
+      catchError(error => { this.reviewActions[record.id] = {
         loading: false, error: reviewError(error, 'Не удалось проверить доступность отзыва.'), attendanceRequested: requested,
-      },
-    });
+      }; return of(null); }),
+    );
   }
 
   requestAttendance(record: IViewRecordUser): void {

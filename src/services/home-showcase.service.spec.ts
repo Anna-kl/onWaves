@@ -22,6 +22,29 @@ describe('Главная: список мастеров', () => {
   });
   afterEach(() => http.verify());
 
+  it('читает цену выбранной основной услуги из API и сохраняет «от»', () => {
+    let price: any;
+    service.getMinPrice('ceiling-master', undefined, ['Основной потолок']).subscribe(value => price = value);
+    http.expectOne(req => req.url.endsWith('/services/without-group/ceiling-master')).flush([
+      { name: 'Монтаж на высоте', price: {isRange:true,startRange:90,priceUnit:3},paymentForType:0 },
+      { name: 'Основной потолок', price: {isRange:true,startRange:1150,priceUnit:3},paymentForType:0 },
+    ]);
+    http.expectOne(req => req.url.endsWith('/services/groups/ceiling-master')).flush([]);
+    expect(price.value).toBe(1150);
+    expect(price.text).toContain('от 1 150');
+    expect(price.text).toContain('/м²');
+  });
+
+  it('не подменяет отсутствующую основную услугу дешёвой дополнительной работой', () => {
+    let price: any = 'pending';
+    service.getMinPrice('ceiling-master', undefined, ['Основной потолок']).subscribe(value => price = value);
+    http.expectOne(req => req.url.endsWith('/services/without-group/ceiling-master')).flush([
+      { name: 'Монтаж на высоте', price: {isRange:true,startRange:90,priceUnit:3},paymentForType:0 },
+    ]);
+    http.expectOne(req => req.url.endsWith('/services/groups/ceiling-master')).flush([]);
+    expect(price).toBeNull();
+  });
+
   it('читает все страницы и показывает новые карточки без дублирования и чужих данных', () => {
     const sub = service.getMastersLoad().subscribe(value => load = value);
     page().flush({ items: batch, nextCursor: '012' });

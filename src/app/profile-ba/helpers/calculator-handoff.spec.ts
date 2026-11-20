@@ -31,6 +31,16 @@ function result(partial: Partial<ICalculatorQuoteResult> = {}): ICalculatorQuote
 }
 
 describe('calculator handoff', () => {
+  it('передаёт подарок, нулевую оплату и основание из серверного снимка', () => {
+    const handoff = buildCalculatorHandoff({profileId:'master',quoteId:'quote',result:result({
+      breakdown:[{key:'install',label:'Установка',amount:0,quantity:1,unit:'pcs',unitPrice:1000,
+        originalAmount:1000,giftDiscountAmount:1000,giftNote:'Изделие клиента. Без сборки.'}],
+    }),now:NOW})!;
+    const text=calculatorHandoffComment(handoff);
+    expect(text).toContain('подарок: −1');
+    expect(text).toContain('Изделие клиента. Без сборки.');
+    expect(text).toContain('0 ₽');
+  });
   afterEach(() => sessionStorage.removeItem(CALCULATOR_HANDOFF_KEY));
 
   it('carries total, priced rows and every measurement item once', () => {

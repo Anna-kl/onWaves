@@ -184,7 +184,8 @@ function breakdownLine(row: ICalculatorBreakdownItem): string {
   const qty = row.quantity != null
     ? ` ${row.quantity.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}${unitSuffix(row.unit)}`
     : '';
-  return `${label}${qty} — ${formatRub(row.amount)}`;
+  const gift = row.giftDiscountAmount ? ` (подарок: −${formatRub(row.giftDiscountAmount)}; ${row.giftNote || ''})` : '';
+  return `${label}${qty} — ${formatRub(row.amount)}${gift}`;
 }
 
 function unitSuffix(unit?: string | null): string {

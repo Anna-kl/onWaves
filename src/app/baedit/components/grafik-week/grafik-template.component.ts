@@ -7,6 +7,7 @@ import {
   IViewScheduleTemplate,
   IViewScheduleWeekday,
   minutesOf,
+  normalizeScheduleEndInput,
   parseClock,
   timeFromMinutes,
   weekdayName,
@@ -127,8 +128,10 @@ export class GrafikTemplateComponent implements OnInit, OnDestroy {
 
   setWorkTime(day: IViewScheduleWeekday, edge: 'start' | 'end', value: string): void {
     this.saved = false;
-    this.workTimes[day.dayOfWeek][edge] = value;
-    const time = parseClock(value || '', edge === 'end');
+    this.timeError = '';
+    const input = edge === 'end' ? normalizeScheduleEndInput(value) : value;
+    this.workTimes[day.dayOfWeek][edge] = input;
+    const time = parseClock(input, edge === 'end');
     if (!time || !day.work) {
       return;
     }
@@ -157,10 +160,11 @@ export class GrafikTemplateComponent implements OnInit, OnDestroy {
 
   setBreakTime(day: IViewScheduleWeekday, edge: 'start' | 'end', value: string): void {
     this.saved = false;
+    this.timeError = '';
     if (!this.breakTimes[day.dayOfWeek]) {
       this.breakTimes[day.dayOfWeek] = { start: '', end: '' };
     }
-    this.breakTimes[day.dayOfWeek][edge] = value;
+    this.breakTimes[day.dayOfWeek][edge] = edge === 'end' ? normalizeScheduleEndInput(value) : value;
     const start = parseClock(this.breakTimes[day.dayOfWeek].start);
     const end = parseClock(this.breakTimes[day.dayOfWeek].end, true);
     day.break = start && end && minutesOf(end) > minutesOf(start) ? { start, end } : null;

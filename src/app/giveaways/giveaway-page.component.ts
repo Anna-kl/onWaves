@@ -16,11 +16,12 @@ import { SeoService } from '../../services/seo.service';
 import { PromoSeatState } from '../DTO/views/promo/promo-seats';
 import { giveawayHasVk, giveawayHasWebsite } from '../../helpers/giveaway';
 import { GiveawayEntryFormComponent } from './giveaway-entry-form.component';
+import { GiveawayFeaturedPostComponent } from './giveaway-featured-post.component';
 
 @Component({
   selector: 'app-giveaway-page',
   standalone: true,
-  imports: [CommonModule, RouterModule, GiveawayEntryFormComponent],
+  imports: [CommonModule, RouterModule, GiveawayEntryFormComponent, GiveawayFeaturedPostComponent],
   templateUrl: './giveaway-page.component.html',
   styleUrls: ['./giveaway-page.component.scss'],
 })

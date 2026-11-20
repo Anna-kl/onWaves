@@ -1,4 +1,5 @@
 :host{display:block;margin:24px 0 32px}
+.draw-post__video app-video-player{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:240px}
 .draw-post{--wine:#6d2133;--rose:#efcad0;padding:clamp(18px,3vw,36px);border-radius:28px;background:#fff8f0;color:var(--wine);border:1px solid #ead6cc;box-shadow:0 12px 36px rgba(80,35,43,.06)}
 .draw-post__header{margin-bottom:24px;max-width:780px}h2,h3,h4,p,figure{margin:0}
 .draw-post__eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:700;margin-bottom:10px}
@@ -27,3 +28,4 @@ h4{font-size:16px;line-height:1.4;font-weight:800}.draw-post__amount{margin:6px 
 .draw-post__neutral{min-height:200px}.draw-post__neutral span{font-size:50px;color:#c78d9c}
 a:focus-visible,button:focus-visible{outline:3px solid #9d6472;outline-offset:3px}
 @media(min-width:768px){.draw-post__grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}}
+.draw-post--video-only{padding:0;border:0;box-shadow:none;background:transparent}.draw-post--video-only .draw-post__video{margin-top:0;padding-top:0;border-top:0}

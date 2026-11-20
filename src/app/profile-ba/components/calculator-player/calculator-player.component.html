@@ -216,6 +216,7 @@
             <span>
               {{ row.label || row.key }}
               <small *ngIf="rowDetail(row)">{{ rowDetail(row) }}</small>
+              <small *ngIf="row.giftDiscountAmount">Подарок: −{{ rowAmount(row.giftDiscountAmount) }}. {{ row.giftNote }}</small>
             </span>
             <strong>{{ rowAmount(row.amount) }}</strong>
           </li>
@@ -235,6 +236,7 @@
           </button>
         </div>
 
+        <button type="button" class="calc-link" *ngIf="!resultIsUnavailable" (click)="goOrder()">Согласовать заказ по смете и купон</button>
         <p class="calc-result__sent" *ngIf="leadSent">Заявка отправлена. Мастер свяжется с вами.</p>
 
         <button
@@ -345,7 +347,7 @@
         <p class="calc-form__lead" *ngIf="!resultIsUnavailable && result.note">{{ result.note }}</p>
         <ul class="calc-result__rows" *ngIf="!resultIsUnavailable && result.breakdown?.length">
           <li *ngFor="let row of result.breakdown">
-            <span>{{ row.label || row.key }}</span>
+            <span>{{ row.label || row.key }}<small *ngIf="row.giftDiscountAmount">Подарок: −{{ rowAmount(row.giftDiscountAmount) }}. {{ row.giftNote }}</small></span>
             <strong>{{ rowAmount(row.amount) }}</strong>
           </li>
         </ul>
@@ -363,6 +365,7 @@
             Написать мастеру, чтобы уточнить
           </button>
         </div>
+        <button type="button" class="calc-link" *ngIf="!resultIsUnavailable" (click)="goOrder()">Согласовать заказ по смете и купон</button>
         <p class="calc-result__sent" *ngIf="leadSent">Заявка отправлена. Мастер свяжется с вами.</p>
         <label class="calc-field" *ngIf="!leadSent && result.ctaKind === ctaKinds.Lead">
           <span>Имя</span>

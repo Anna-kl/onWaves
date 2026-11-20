@@ -36,6 +36,8 @@ import { NetworkAwarePreloadStrategy } from './ssr/network-aware-preload.strateg
 // разделы. Публичных страниц у сервиса мало, поэтому у каждой заголовок задан
 // вручную под запрос, а не собирается из шаблона.
 const routes: Routes = [
+    { path: 'calculator-order/:quoteId', loadComponent: () => import('./calculator-orders/calculator-orders.component').then(m => m.CalculatorOrdersComponent), data: { noindex: true, title: 'Заказ по смете | OnWaves' } },
+    { path: 'calculator-orders', loadComponent: () => import('./calculator-orders/calculator-orders.component').then(m => m.CalculatorOrdersComponent), data: { noindex: true, title: 'Мои заказы | OnWaves' } },
     {path:'static/promotions/:id',loadComponent:()=>import('./promotions/promotion-terms.component').then(m=>m.PromotionTermsComponent),data:{title:'Условия предложения | OnWaves',description:'Актуальные условия акции и купонов OnWaves.',noindex:true}},
 
     {

@@ -17,6 +17,7 @@ import {
   IViewScheduleWeek,
   IViewTime,
   minutesOf,
+  normalizeScheduleEndInput,
   parseClock,
   weekdayShort,
 } from '../../../DTO/views/schedule/IViewScheduleWeek';
@@ -177,6 +178,17 @@ export class GrafikDayComponent implements OnInit, OnDestroy {
 
   span(from: IViewTime, to: IViewTime): { left: number; width: number } {
     return placeOnAxis(minutesOf(from), minutesOf(to));
+  }
+
+  setWorkEnd(value: string): void {
+    this.endText = normalizeScheduleEndInput(value);
+    this.workError = '';
+  }
+
+  setBreakEnd(value: string): void {
+    this.breakEndText = normalizeScheduleEndInput(value);
+    this.breakChanged = true;
+    this.breakError = '';
   }
 
   addBreak(): void {

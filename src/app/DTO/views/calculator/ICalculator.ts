@@ -69,6 +69,12 @@ export interface ICalculatorBreakdownItem {
   key: string;
   label?: string | null;
   amount: number;
+  originalAmount?: number | null;
+  giftDiscountAmount?: number | null;
+  giftOfferId?: string | null;
+  giftPolicyVersion?: number | null;
+  giftNote?: string | null;
+  giftAllowsWelcomeCoupon?: boolean | null;
   rateKey?: string | null;
   serviceId?: string | null;
   unit?: string | null;
