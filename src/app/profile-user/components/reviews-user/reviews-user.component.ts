@@ -2,7 +2,7 @@ import { HttpEventType } from '@angular/common/http';
 import { Component, DestroyRef, Input, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { concatMap, filter, finalize, Observable, of, Subscription, switchMap, take, tap, timer } from 'rxjs';
+import { catchError, concatMap, filter, finalize, forkJoin, Observable, of, shareReplay, Subscription, switchMap, take, tap, timer } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
 import { OwnReview, ReviewDraft, ReviewEligibility, ReviewMediaView, SavedReview } from 'src/app/DTO/views/rating/verified-review';
 import { formatRub } from 'src/helpers/common/welcome-coupon';
@@ -48,8 +48,13 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
   confirmRemove = false;
   loadError = '';
   error = '';
+  editingAttachment: Attachment | null = null;
   private readonly requestId = uuidv4();
   private attachmentsCommitted = false;
+  private pendingUploads: Attachment[] = [];
+  private uploading = false;
+  private destroyed = false;
+  private pendingCleanups = new Set<Observable<unknown>>();
 
   constructor(private api: VerifiedReviewsService, private modal: NgbActiveModal, private destroyRef: DestroyRef) {}
 
@@ -84,6 +89,8 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.pendingUploads = [];
     this.attachments.forEach(item => {
       this.cleanup(item);
       if (!this.attachmentsCommitted) {
@@ -102,19 +109,33 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
       && (!this.attachments.length || (this.consent && this.attachments.every(item => item.state === 'ready' && !item.replacement)));
   }
 
-  replaceFile(input: HTMLInputElement, previous: Attachment): void {
+  get mediaChooserVisible(): boolean { return !this.attachments.length || !!this.editingAttachment; }
+
+  editAttachment(item: Attachment): void {
+    if (this.busy || item.replacement || item.state === 'uploading' || item.state === 'processing') return;
+    this.editingAttachment = item;
+  }
+
+  cancelMediaEdit(): void { this.editingAttachment = null; }
+
+  replaceFile(input: HTMLInputElement, previous: Attachment, kind = previous.kind): void {
     const file = input.files?.[0]; input.value = '';
     if (!file || this.busy || previous.replacement || previous.state === 'uploading' || previous.state === 'processing') return;
     const limits = this.eligibility.mediaLimits;
     if (!limits) return;
-    const maximum = previous.kind === 'photo' ? limits.maxPhotoBytes : limits.maxVideoBytes;
-    const valid = (previous.kind === 'photo' ? /\.(jpeg|jpg|png|webp)$/i : /\.(mp4|mov)$/i).test(file.name);
+    const maximum = kind === 'photo' ? limits.maxPhotoBytes : limits.maxVideoBytes;
+    const limit = kind === 'photo' ? limits.maxPhotos : limits.maxVideos;
+    if (this.attachments.filter(item => item !== previous && item.kind === kind).length >= limit) {
+      previous.error = kind === 'photo' ? 'Можно добавить до ' + limit + ' фото. Прежний файл сохранён.' : 'Можно добавить до ' + limit + ' видео. Прежний файл сохранён.';
+      return;
+    }
+    const valid = (kind === 'photo' ? /\.(jpeg|jpg|png|webp)$/i : /\.(mp4|mov)$/i).test(file.name);
     if (!valid || file.size === 0 || file.size > maximum) {
       previous.error = 'Не удалось заменить: проверьте формат и размер. Прежний файл сохранён.';
       return;
     }
     previous.error = undefined;
-    const candidate: Attachment = { name: file.name, kind: previous.kind, file, preview: URL.createObjectURL(file), state: 'uploading', progress: null, replaces: previous };
+    const candidate: Attachment = { name: file.name, kind, file, preview: URL.createObjectURL(file), state: 'uploading', progress: null, replaces: previous };
     previous.replacement = candidate;
     this.upload(candidate);
   }
@@ -124,16 +145,25 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
     if (item.replaces) {
       const previous = item.replaces;
       if (previous.replacement === item) { previous.replacement = undefined; previous.error = 'Не удалось заменить файл. Прежний файл сохранён. ' + message; }
+      if (this.editingAttachment === previous) this.editingAttachment = null;
       this.discard(item);
     }
   }
 
   private discard(item: Attachment): void {
     this.cleanup(item);
-    if (item.ticket) this.api.removeDraft(item.ticket.id).pipe(take(1)).subscribe({ error: () => {} });
+    if (item.ticket) this.releaseDraft(item.ticket.id);
+  }
+
+  private releaseDraft(id: string): void {
+    const request: Observable<unknown> = this.api.removeDraft(id).pipe(take(1), catchError(() => of(null)),
+      finalize(() => this.pendingCleanups.delete(request)), shareReplay({ bufferSize: 1, refCount: false }));
+    this.pendingCleanups.add(request);
+    request.subscribe();
   }
 
   chooseFiles(input: HTMLInputElement, kind: Attachment['kind']): void {
+    if (this.editingAttachment) { this.replaceFile(input, this.editingAttachment, kind); return; }
     const limits = this.eligibility.mediaLimits;
     if (!limits || !input.files?.length || this.busy) return;
     const files = Array.from(input.files);
@@ -167,16 +197,29 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
     item.error = undefined;
     item.progress = null;
     item.upload?.unsubscribe();
+    this.pendingUploads.push(item);
+    this.startNextUpload();
+  }
+
+  private startNextUpload(): void {
+    if (this.destroyed || this.uploading) return;
+    const item = this.pendingUploads.shift();
+    if (!item?.file) return;
+    this.uploading = true;
     const file = item.file;
     if (item.media?.status === 'rejected') {
       item.ticket = undefined;
       item.media = undefined;
     }
-    const ticket$ = item.ticket ? of(item.ticket) : this.api.initiateUpload(this.recordId, item.kind, item.replaces?.media?.id ?? item.replaces?.ticket?.id);
+    // A failed/previous draft still occupies its server slot until DELETE has completed.
+    const cleanup$: Observable<unknown> = this.pendingCleanups.size ? forkJoin([...this.pendingCleanups]) : of(null);
+    const ticket$: Observable<ReviewMediaView> = cleanup$.pipe(switchMap(() => item.ticket ? of(item.ticket)
+      : this.api.initiateUpload(this.recordId, item.kind, item.replaces?.media?.id ?? item.replaces?.ticket?.id)));
     item.upload = ticket$.pipe(
       tap(ticket => item.ticket = ticket),
       switchMap(ticket => this.api.upload(ticket, file)),
       takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.uploading = false; this.startNextUpload(); }),
     ).subscribe({
       next: event => {
         if (event.type === HttpEventType.UploadProgress) {
@@ -193,7 +236,7 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
           this.waitForMedia(item, item.ticket.id);
           return;
         }
-        this.failed(item, reviewError(error, 'Не удалось обработать файл. Повторите загрузку или удалите его.'));
+        this.failed(item, reviewError(error, 'Не удалось загрузить файл. Нажмите «Изменить» и выберите файл заново.'));
       },
     });
   }
@@ -208,6 +251,7 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
       if (index < 0 || previous.replacement !== item) { this.discard(item); return; }
       previous.replacement = undefined; item.replaces = undefined;
       this.attachments = this.attachments.map((attachment, i) => i === index ? item : attachment);
+      if (this.editingAttachment === previous) this.editingAttachment = null;
       this.discard(previous);
     }
   }
@@ -223,22 +267,24 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
     item.upload = checks.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: media => {
         if (media.status === 'uploading') {
-          this.failed(item, 'Загрузка прервалась. Повторите попытку.');
+          this.failed(item, 'Загрузка прервалась. Нажмите «Изменить» и выберите файл заново.');
           return;
         }
         this.acceptMedia(item, media);
       },
       error: () => {
-        this.failed(item, 'Не удалось проверить файл. Повторите попытку.');
+        this.failed(item, 'Не удалось проверить файл. Нажмите «Изменить» и выберите файл заново.');
       },
       complete: () => {
         if (item.state !== 'processing') return;
-        this.failed(item, 'Обработка занимает больше времени. Повторите проверку или измените вложение.');
+        this.failed(item, 'Обработка занимает больше времени. Нажмите «Изменить» и выберите файл заново.');
       },
     });
   }
 
   removeAttachment(item: Attachment): void {
+    if (this.editingAttachment === item) this.editingAttachment = null;
+    this.pendingUploads = this.pendingUploads.filter(pending => pending !== item && pending !== item.replacement);
     this.cleanup(item);
     this.attachments = this.attachments.filter(attachment => attachment !== item);
     if (item.ticket) {

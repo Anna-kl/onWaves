@@ -37,6 +37,18 @@ describe('ReviewsUserComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+  it('shows both selectors only without media or after Change, without opening a picker or losing content', () => {
+    expect(component.mediaChooserVisible).toBeTrue();
+    const old = original(); component.attachments = [old]; fixture.detectChanges();
+    expect(component.mediaChooserVisible).toBeFalse();
+    const change = [...fixture.nativeElement.querySelectorAll('button')].find((b: any) => b.textContent.trim() === 'Изменить') as HTMLButtonElement;
+    change.click(); fixture.detectChanges();
+    expect(component.mediaChooserVisible).toBeTrue(); expect(api.initiateUpload).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Добавить фото'); expect(fixture.nativeElement.textContent).toContain('Добавить видео');
+    expect(fixture.nativeElement.textContent).not.toContain('Повторить');
+    component.cancelMediaEdit(); expect(component.attachments[0]).toBe(old); expect(component.mediaChooserVisible).toBeFalse();
+    component.removeAttachment(old); expect(component.mediaChooserVisible).toBeTrue();
+  });
   function original(kind: 'photo' | 'video' = 'photo'): any { return { name: 'Прежний файл', kind, state: 'ready', progress: null, preview: '/old', media: { id: 'old', kind, status: 'ready', url: '/old' } }; }
   function input(name?: string): HTMLInputElement {
     const el = document.createElement('input'); el.type = 'file'; const data = new DataTransfer();
@@ -80,5 +92,35 @@ describe('ReviewsUserComponent', () => {
     const old = original(); component.attachments = [old]; component.replaceFile(input('new.jpg'), old);
     upload.next(new HttpResponse({ body: { id: 'new-ticket', kind: 'photo', status: 'ready', url: '/new.jpg' } }));
     component.save(); component.ngOnDestroy(); expect(api.removeDraft).not.toHaveBeenCalledWith('new-ticket');
+  });
+  it('changes video to photo through the revealed selector and hides selectors after success', () => {
+    const old = original('video'); const other = original(); component.attachments = [old, other];
+    component.editAttachment(old); component.chooseFiles(input('new.jpg'), 'photo');
+    expect(api.initiateUpload).toHaveBeenCalledWith('visit', 'photo', 'old'); expect(component.attachments[0]).toBe(old);
+    upload.next(new HttpResponse({body:{id:'new-ticket',kind:'photo',status:'ready'}}));
+    expect(component.attachments[0].kind).toBe('photo'); expect(component.attachments[1]).toBe(other);
+    expect(component.mediaChooserVisible).toBeFalse();
+  });
+  it('keeps other media and enforces target-kind limits when changing a photo into video', () => {
+    const photo = original(); const video = original('video'); component.attachments = [photo,video];
+    component.editAttachment(photo); component.chooseFiles(input('new.mp4'),'video');
+    expect(api.initiateUpload).not.toHaveBeenCalled(); expect(component.attachments).toEqual([photo,video]);
+    expect(photo.error).toContain('Прежний файл сохранён');
+  });
+  it('serializes initial multi-photo uploads instead of exhausting processing workers', () => {
+    const one = new Subject<any>(), two = new Subject<any>(); api.upload.and.returnValues(one,two);
+    const el = input('one.jpg'); const data = new DataTransfer(); data.items.add(new File(['abc'],'one.jpg')); data.items.add(new File(['def'],'two.jpg')); el.files=data.files;
+    component.chooseFiles(el,'photo'); expect(api.upload).toHaveBeenCalledTimes(1); expect(component.attachments.length).toBe(2);
+    one.next(new HttpResponse({body:{id:'one',kind:'photo',status:'ready'}})); one.complete();
+    expect(api.upload).toHaveBeenCalledTimes(2); two.next(new HttpResponse({body:{id:'two',kind:'photo',status:'ready'}})); two.complete();
+    expect(component.canSave).toBeTrue();
+  });
+  it('waits for failed candidate cleanup before allocating a replacement slot again', () => {
+    const cleanup = new Subject<void>(); api.removeDraft.and.returnValue(cleanup);
+    const old = original('video'); component.attachments=[old]; component.editAttachment(old); component.chooseFiles(input('bad.mp4'),'video');
+    upload.error({status:500}); expect(component.attachments[0]).toBe(old);
+    upload=new Subject(); api.upload.and.returnValue(upload); component.editAttachment(old); component.chooseFiles(input('good.mp4'),'video');
+    expect(api.initiateUpload).toHaveBeenCalledTimes(1);
+    cleanup.next(); cleanup.complete(); expect(api.initiateUpload).toHaveBeenCalledTimes(2);
   });
 });

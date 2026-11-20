@@ -35,17 +35,22 @@
             placeholder="Расскажите, как прошёл визит"></textarea>
           <small>Добавьте текст или хотя бы одно фото или видео.</small>
         </label>
-        <div *ngIf="!own?.moderationReason && eligibility.mediaLimits as limits" class="review-upload">
+        <ng-template #mediaChooser>
+          <p *ngIf="editingAttachment" class="review-meta" role="status">Заменить «{{ editingAttachment.name }}». Прежний файл сохранится до завершения загрузки.</p>
           <div class="review-files">
             <label class="btn-transparent review-file">Добавить фото
-              <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple
-                [disabled]="busy" (change)="chooseFiles(photos, 'photo')" #photos>
+              <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" [multiple]="!editingAttachment"
+                [disabled]="busy || !!editingAttachment?.replacement" (change)="chooseFiles(photos, 'photo')" #photos>
             </label>
             <label class="btn-transparent review-file">Добавить видео
               <input type="file" accept=".mp4,.mov,video/mp4,video/quicktime"
-                [disabled]="busy" (change)="chooseFiles(video, 'video')" #video>
+                [disabled]="busy || !!editingAttachment?.replacement" (change)="chooseFiles(video, 'video')" #video>
             </label>
           </div>
+          <button *ngIf="editingAttachment" type="button" class="review-remove" [disabled]="!!editingAttachment.replacement" (click)="cancelMediaEdit()">Отмена изменения</button>
+        </ng-template>
+        <div *ngIf="!own?.moderationReason && eligibility.mediaLimits as limits" class="review-upload">
+          <ng-container *ngIf="!attachments.length" [ngTemplateOutlet]="mediaChooser"></ng-container>
           <small>До {{ limits.maxPhotos }} фото по {{ megabytes(limits.maxPhotoBytes) }} МБ. Видео до {{ megabytes(limits.maxVideoBytes) }} МБ и {{ limits.maxVideoSeconds }} сек.</small>
         </div>
         <ul class="review-attachments" *ngIf="attachments.length">
@@ -61,12 +66,11 @@
             <small *ngIf="item.state === 'uploading'">Загружаем{{ item.progress === null ? '…' : ' · ' + item.progress + '%' }}</small>
             <small *ngIf="item.state === 'processing'">Проверяем файл…</small>
             <small *ngIf="item.error" role="alert">{{ item.error }}</small>
-            <button type="button" class="btn-transparent" *ngIf="item.state === 'rejected' && item.file" [disabled]="busy" (click)="upload(item)">Повторить</button>
             <div class="review-media-actions">
-              <label class="review-change" [class.review-change-disabled]="busy || !!item.replacement || item.state === 'uploading' || item.state === 'processing'">Изменить
-                <input type="file" [accept]="item.kind === 'photo' ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp' : '.mp4,.mov,video/mp4,video/quicktime'"
-                  [disabled]="busy || !!item.replacement || item.state === 'uploading' || item.state === 'processing'" (change)="replaceFile(replacement, item)" #replacement>
-              </label>
+              <button type="button" class="review-change" [disabled]="busy || !!item.replacement || item.state === 'uploading' || item.state === 'processing'" (click)="editAttachment(item)">Изменить</button>
+              <div *ngIf="editingAttachment === item" class="review-upload">
+                <ng-container [ngTemplateOutlet]="mediaChooser"></ng-container>
+              </div>
               <button type="button" class="review-remove" [disabled]="busy || !!item.replacement" (click)="removeAttachment(item)" [attr.aria-label]="'Удалить вложение ' + item.name">Удалить вложение</button>
             </div>
           </li>
