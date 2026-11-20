@@ -1,6 +1,6 @@
-<div class="modal-header">
+<div class="modal-header review-header">
   <h2 id="review-dialog-title" class="modal-title fs-5">{{ saved ? 'Отзыв опубликован' : own ? 'Редактировать отзыв' : 'Оставить отзыв' }}</h2>
-  <button type="button" class="review-close" aria-label="Закрыть" [disabled]="busy" (click)="close()">×</button>
+  <button type="button" class="review-close" aria-label="Закрыть" [disabled]="busy" (click)="close()"><span class="closeModal" aria-hidden="true"></span></button>
 </div>
 <div class="modal-body" *ngIf="saved; else editor" role="status">
   <ng-container *ngIf="saved.rewardAmountKopecks as amount">

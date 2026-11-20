@@ -1,5 +1,9 @@
 .review-fields { display: grid; gap: 1rem; color: #043c48; }
-.review-close { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; color: #043c48; font-size: 1.5rem; line-height: 1; border: 0; border-radius: 50%; background: transparent; }
+.review-header.modal-header { position: relative; display: block; min-height: 76px; padding: 24px 76px 20px 22px; }
+.review-header .modal-title { min-width: 0; overflow-wrap: anywhere; }
+.review-header .review-close { position: absolute; top: 14px; right: 12px; display: grid; place-items: center; width: 48px; min-width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.review-close .closeModal { display: block; width: 24px; height: 24px; pointer-events: none; }
+.review-close:focus-visible { outline: 3px solid #008f9e; outline-offset: 2px; }
 .review-close:hover, .review-close:focus-visible { background: #edf6f6; }
 .review-close:disabled { opacity: .5; }
 .review-meta { color: #53636b; font-size: .875rem; margin: .25rem 0 0; }
