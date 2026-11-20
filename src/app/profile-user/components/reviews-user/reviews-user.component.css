@@ -28,3 +28,5 @@
 .review-reward { color: #00596a; font-size: 1.3rem; font-weight: 700; }
 :host{display:contents}.review-form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}.review-fields{overflow-y:auto;min-height:0;flex:1 1 auto}.modal-header,.review-footer{flex-shrink:0}
 .review-change:disabled { opacity: .55; cursor: default; }
+.review-preview { position: relative; }
+.review-preview img, .review-preview video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
