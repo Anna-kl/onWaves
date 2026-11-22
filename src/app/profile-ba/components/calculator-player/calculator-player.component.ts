@@ -31,6 +31,7 @@ import {
   ICalculatorAnswer,
   ICalculatorBreakdownItem,
   ICalculatorConnection,
+  ICalculatorGiftChoice,
   ICalculatorMeasurement,
   ICalculatorPublicOption,
   ICalculatorPublicStep,
@@ -227,10 +228,42 @@ export class CalculatorPlayerComponent implements OnInit, OnChanges, AfterViewIn
   }
 
   goOrder(): void {
-    if (!this.state?.quoteId || !this.token || !isPlatformBrowser(this.platformId)) return;
+    if (this.busy || !this.state?.quoteId || !this.token || !isPlatformBrowser(this.platformId)) return;
     sessionStorage.setItem('ow-order-token:' + this.state.quoteId, this.token);
     this.closed.emit();
     void this.router.navigate(['/calculator-order', this.state.quoteId]);
+  }
+
+  chooseGift(choice: ICalculatorGiftChoice, serviceId: string | null): void {
+    if (this.busy || !this.state || !this.token || (choice.selectedServiceId ?? null) === serviceId) {
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    this.api.putGiftChoice(this.state.quoteId, choice.offerId, this.token, {
+      expectedRevision: this.state.revision,
+      requestId: this.requestId(),
+      policyVersion: choice.policyVersion,
+      serviceId
+    }).pipe(takeUntil(this.destroy$)).subscribe({
+      next: res => {
+        this.busy = false;
+        const state = this.api.asState(res);
+        if (state) {
+          this.applyState(state);
+        } else {
+          this.error = res.message || 'Не удалось сохранить подарок';
+        }
+      },
+      error: (err: HttpErrorResponse) => {
+        this.busy = false;
+        this.error = err.error?.message || 'Не удалось сохранить подарок';
+        const state = this.api.asState(err.error);
+        if (state) {
+          this.applyState(state);
+        }
+      }
+    });
   }
 
   close(event?: Event): void {

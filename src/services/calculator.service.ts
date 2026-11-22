@@ -49,6 +49,17 @@ export class CalculatorService {
     );
   }
 
+  putGiftChoice(quoteId: string, offerId: string, token: string, body: {
+    expectedRevision: number;
+    requestId: string;
+    policyVersion: number;
+    serviceId: string | null;
+  }): Observable<IResponse> {
+    return this.http.put<IResponse>(`${this.url}quotes/${quoteId}/gift-choices/${offerId}`, body, {
+      headers: this.tokenHeaders(token)
+    });
+  }
+
   submitLead(
     quoteId: string,
     token: string,

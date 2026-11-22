@@ -89,6 +89,14 @@ export interface ICalculatorMeasurement {
   label: string;
 }
 
+export interface ICalculatorGiftChoice {
+  offerId: string;
+  policyVersion: number;
+  title: string;
+  selectedServiceId?: string | null;
+  options: { serviceId: string; label: string }[];
+}
+
 export interface ICalculatorQuoteResult {
   resultKind: CalculatorResultKind;
   total?: number | null;
@@ -101,6 +109,7 @@ export interface ICalculatorQuoteResult {
   measurementServiceId?: string | null;
   breakdown: ICalculatorBreakdownItem[];
   measurements?: ICalculatorMeasurement[] | null;
+  giftChoices?: ICalculatorGiftChoice[] | null;
 }
 
 /** Ответ POST quotes/{id}/master-notify. Бизнес-исходы всегда code 200. */

@@ -221,7 +221,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
 
   formatPriceUnit(svc: Service | subGroup): string {
     const unit = displayPriceUnit(svc?.price, svc?.paymentForType);
-    return !this.isUpdate && svc?.paymentForType === PaymentForType.ForService && unit === 'шт'
+    return !this.isUpdate && svc?.paymentForType === PaymentForType.ForService && svc?.isTimeUnlimited !== true && unit === 'шт'
       ? 'за услугу' : unit;
   }
 

@@ -211,6 +211,7 @@
         <p class="calc-result__source" *ngIf="!resultIsUnavailable">{{ priceSourceText }}</p>
         <p class="calc-result__lead" *ngIf="result.unavailableReason">{{ result.unavailableReason }}</p>
         <p class="calc-result__lead" *ngIf="!resultIsUnavailable && resultSummary">{{ resultSummary }}</p>
+        <ng-container *ngTemplateOutlet="giftChoices"></ng-container>
         <ul class="calc-result__rows" *ngIf="!resultIsUnavailable && result.breakdown?.length">
           <li *ngFor="let row of result.breakdown">
             <span>
@@ -345,6 +346,7 @@
         <p class="calc-result__sum" *ngIf="sumText">{{ sumText }}</p>
         <p class="calc-form__lead" *ngIf="result.unavailableReason">{{ result.unavailableReason }}</p>
         <p class="calc-form__lead" *ngIf="!resultIsUnavailable && result.note">{{ result.note }}</p>
+        <ng-container *ngTemplateOutlet="giftChoices"></ng-container>
         <ul class="calc-result__rows" *ngIf="!resultIsUnavailable && result.breakdown?.length">
           <li *ngFor="let row of result.breakdown">
             <span>{{ row.label || row.key }}<small *ngIf="row.giftDiscountAmount">Подарок: −{{ rowAmount(row.giftDiscountAmount) }}. {{ row.giftNote }}</small></span>
@@ -435,6 +437,22 @@
         </svg>
       </button>
     </form>
+
+    <ng-template #giftChoices>
+      <fieldset class="calc-gift" *ngFor="let choice of result?.giftChoices" [disabled]="busy">
+        <legend>{{ choice.title }}</legend>
+        <div class="calc-gift__options">
+          <button type="button" class="calc-btn calc-btn--ghost" *ngFor="let option of choice.options"
+            [attr.aria-pressed]="choice.selectedServiceId === option.serviceId"
+            (click)="chooseGift(choice, option.serviceId)">
+            {{ option.label }}
+          </button>
+          <button type="button" class="calc-link" *ngIf="choice.selectedServiceId" (click)="chooseGift(choice, null)">
+            Отменить выбор
+          </button>
+        </div>
+      </fieldset>
+    </ng-template>
 
     <ng-template #welcomeCouponNote>
       <p class="calc-coupon-note" *ngIf="couponNoteText">{{ couponNoteText }}</p>

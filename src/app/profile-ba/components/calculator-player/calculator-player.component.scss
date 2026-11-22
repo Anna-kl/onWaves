@@ -892,6 +892,29 @@
   color: $color-error;
 }
 
+.calc-gift {
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.calc-gift legend {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.calc-gift__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.calc-gift .calc-btn[aria-pressed='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
 .calc-result__measure {
   margin: 0 0 12px;
   padding: 12px 14px;
