@@ -45,4 +45,10 @@ describe('Шаблон публикации без веток по мастер�
     const f=create();f.componentInstance.placement='coupon_popup';f.detectChanges();expect(f.nativeElement.querySelector('article')).toBeNull();
     const p=publication();p.content.schemaVersion=99;state.next({items:[p],managedSources:[]});f.componentInstance.popupAllowed=true;f.detectChanges();expect(f.nativeElement.querySelector('article')).toBeNull();
   });
+  it('показывает последний доступный день для исключительной границы в полночь МСК',()=>{
+    const p=publication();p.facts.landing={...p.content.offer,validTo:'2026-12-01T00:00:00+03:00'};
+    state.next({items:[p],managedSources:[]});const f=create();f.componentInstance.placement='home_master_card';f.detectChanges();
+    // The test runner uses its default English locale; day 30 proves the UTC+3 boundary.
+    expect(f.nativeElement.querySelector('.publication__status').textContent).toContain('30 November');
+  });
 });

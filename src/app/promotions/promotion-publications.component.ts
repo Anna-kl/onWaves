@@ -47,8 +47,11 @@ export class PromotionPublicationsComponent {
   compactPath(p:PromotionPublication):string|string[] {
     return p.termsUrl;
   }
-  deadline(p:PromotionPublication):string|null {
-    return p.facts.landing?.validTo||p.facts.seats?.endsAt||p.facts.welcome?.campaign?.endsAt||null;
+  deadline(p:PromotionPublication):number|null {
+    const end=p.facts.landing?.validTo||p.facts.seats?.endsAt||p.facts.welcome?.campaign?.endsAt;
+    const instant=end?Date.parse(end):NaN;
+    // API end boundaries are exclusive; midnight belongs to the previous offer day.
+    return Number.isFinite(instant)?instant-1:null;
   }
   status(p:PromotionPublication):string {
     const seats=p.facts.seats;
