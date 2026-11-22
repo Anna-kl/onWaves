@@ -46,7 +46,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
   private promoState: PromoSeatState | null = null;
 
   promotionFor(service: subGroup) {
-    if (this.isUpdate) return null;
+    if (this.isUpdate || this.offerServiceIds.size) return null;
     const slug = this._activateRoute.snapshot.paramMap.get('id');
     return servicePromotion(service, slug, this.promoState);
   }
