@@ -8,6 +8,12 @@ describe('Обновление публикаций API',()=>{
   afterEach(()=>TestBed.inject(HttpTestingController).verify());
   const create=(platform='browser')=>new PromotionPublicationsService(TestBed.inject(HttpClient),TestBed.inject(HttpBackend),platform as unknown as object,document);
   const batch={items:[],managedSources:[{masterId:'master',sourceType:'welcome_policy',sourceId:'policy'}]};
+  it('публикация только на главной не скрывает исходное предложение профиля',fakeAsync(()=>{
+    const service=create(),http=TestBed.inject(HttpTestingController);const sub=service.state$.subscribe();tick(0);
+    http.expectOne(r=>r.url.endsWith('promotions/publications')).flush({items:[],managedSources:[{masterId:'master',sourceType:'landing_offer',sourceId:'source',placements:['home_master_card']}]});
+    expect(service.managed('master','landing_offer','source')).toBeFalse();
+    expect(service.managed('master','landing_offer','source','home_master_card')).toBeTrue();sub.unsubscribe();
+  }));
   it('делит один запрос и один цикл между всеми карточками, обновляет по фокусу',fakeAsync(()=>{
     const service=create(),http=TestBed.inject(HttpTestingController);const a=service.state$.subscribe(),b=service.state$.subscribe();
     tick(0);http.expectOne(r=>r.url.endsWith('promotions/publications')).flush(batch);

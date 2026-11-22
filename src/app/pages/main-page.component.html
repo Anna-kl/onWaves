@@ -103,9 +103,8 @@
       <ng-container *ngFor="let g of groups; let last = last; trackBy: trackByGroup">
         <div class="hs-divider"><span>{{ g.label }}</span></div>
         <div class="hs-grid">
-          <a class="hs-card" *ngFor="let m of g.masters; trackBy: trackById" [class.hs-card--home]="m.group === 'home'"
+          <article class="hs-card" *ngFor="let m of g.masters; trackBy: trackById" [class.hs-card--home]="m.group === 'home'"
              [class.hs-card--promo]="!!(perks$ | async)?.[m.id]?.promo"
-             [routerLink]="['/', m.link]" [fragment]="(perks$ | async)?.[m.id]?.promo?.fragment"
              (click)="track('home_card_open', m.link)">
             <div class="hs-card__band">
               <span class="hs-card__place" *ngIf="m.place">
@@ -118,7 +117,7 @@
               <ng-template #mono><span class="hs-mono" aria-hidden="true">{{ m.initial }}</span></ng-template>
             </div>
             <div class="hs-card__body">
-              <h3>{{ m.title }}</h3>
+              <h3><a class="hs-card__master-link" [routerLink]="['/', m.link]" [fragment]="(perks$ | async)?.[m.id]?.promo?.fragment">{{ m.title }}</a></h3>
               <p class="hs-card__sub hs-card__city" *ngIf="m.place">{{ m.place }}</p>
               <p class="hs-card__sub" *ngIf="m.subtitle">{{ m.subtitle }}</p>
               <app-promotion-publications [masterId]="m.id" placement="home_master_card"></app-promotion-publications>
@@ -130,7 +129,7 @@
                 <span class="hs-btn hs-btn--primary hs-btn--sm">{{ (perks$ | async)?.[m.id]?.promo?.fragment ? 'Смотреть акцию' : m.bookingEnabled ? 'Записаться' : 'Смотреть профиль' }}</span>
               </div>
             </div>
-          </a>
+          </article>
 
           <!-- Приглашение мастеру — последняя ячейка, чтобы ряд не выглядел дырявым. -->
           <a *ngIf="last" class="hs-invite" routerLink="/masters" (click)="track('home_invite')">

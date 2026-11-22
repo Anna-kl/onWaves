@@ -379,6 +379,7 @@ $cta-shadow: 0 10px 22px rgba(13, 148, 160, 0.28);
 }
 
 .hs-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: #fff;
@@ -390,8 +391,11 @@ $cta-shadow: 0 10px 22px rgba(13, 148, 160, 0.28);
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   &:hover { color: $ink; transform: translateY(-2px); box-shadow: $shadow; }
-  &:focus-visible { outline: 2px solid $green-basic; outline-offset: 3px; }
+  &:focus-within { outline: 2px solid $green-basic; outline-offset: 3px; }
 }
+.hs-card__master-link { color: inherit; text-decoration: none; }
+.hs-card__master-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.hs-card app-promotion-publications { position: relative; z-index: 2; }
 .hs-card__band {
   position: relative;
   height: 96px;

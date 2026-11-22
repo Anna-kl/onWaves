@@ -44,6 +44,12 @@ export class PromotionPublicationsComponent {
   badge(p:PromotionPublication):string {
     return p.badgeText;
   }
+  compactPath(p:PromotionPublication):string|string[] {
+    return p.termsUrl;
+  }
+  deadline(p:PromotionPublication):string|null {
+    return p.facts.landing?.validTo||p.facts.seats?.endsAt||p.facts.welcome?.campaign?.endsAt||null;
+  }
   status(p:PromotionPublication):string {
     const seats=p.facts.seats;
     if(p.status==='open'&&!p.canBook)return 'На этой странице запись недоступна';

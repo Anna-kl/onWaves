@@ -8,7 +8,7 @@ describe('Шаблон публикации без веток по мастер�
   let state:BehaviorSubject<PublicationBatch>;
   const create=()=>{const fixture=TestBed.createComponent(PromotionPublicationsComponent);fixture.componentInstance.masterId='master';return fixture;};
   const publication=():PromotionPublication=>({id:'p',masterId:'master',masterSlug:'arbitrary-master',sourceType:'welcome_policy',sourceId:'rule',version:1,
-    analyticsKey:'publication-p',status:'open',canBook:true,termsUrl:'/promotions/p',badgeText:'Купон до 500 ₽',mandatoryTerms:['500 ₽ строго больше 2500 ₽','Для новых клиентов OnWaves.'],
+    analyticsKey:'publication-p',status:'open',canBook:true,termsUrl:'/static/promotions/p',badgeText:'Купон до 500 ₽',mandatoryTerms:['500 ₽ строго больше 2500 ₽','Для новых клиентов OnWaves.'],
     content:{schemaVersion:1,offer:{offerType:0,title:'Новая программа',description:'Описание из API',isActive:true,sortOrder:0,buttonText:'',benefits:[],actions:[],media:[{kind:0,url:'https://s3.twcstorage.ru/qa/new.png'}]},
       shortTitle:'Новая программа',imageAlt:'Тестовая картинка',priority:1,placements:['profile','services','home_master_card','coupon_popup']},facts:{}});
   beforeEach(async()=>{
@@ -29,9 +29,17 @@ describe('Шаблон публикации без веток по мастер�
     expect(f.nativeElement.querySelector('img')).toBeNull();expect(f.nativeElement.textContent).toContain('Новая программа');
     expect(f.nativeElement.querySelector('.publication__button')).toBeNull();
   });
-  it('компактная карточка не вкладывает ссылку в ссылку мастера',()=>{
+  it('компактная карточка даёт отдельную ссылку на соответствующую публикацию',()=>{
     const f=create();f.componentInstance.placement='home_master_card';f.detectChanges();
-    expect(f.nativeElement.querySelector('article')).not.toBeNull();expect(f.nativeElement.querySelector('a')).toBeNull();
+    expect(f.nativeElement.querySelector('article')).not.toBeNull();expect(f.nativeElement.querySelector('a')?.getAttribute('href')).toBe('/static/promotions/p');
+  });
+  it('две акции только главной ведут к своим отдельным страницам условий',()=>{
+    const a=publication(),b=publication();a.sourceType=b.sourceType='landing_offer';a.sourceId='first';b.sourceId='second';b.id='p2';b.termsUrl='/static/promotions/p2';
+    a.content.placements=b.content.placements=['home_master_card'];state.next({items:[a,b],managedSources:[]});
+    const f=create();f.componentInstance.placement='home_master_card';f.detectChanges();
+    const links=[...f.nativeElement.querySelectorAll('a')].map((link:any)=>link.getAttribute('href'));
+    expect(links).toEqual(['/static/promotions/p','/static/promotions/p2']);
+    state.next({items:[],managedSources:[]});f.detectChanges();expect(f.nativeElement.querySelector('article')).toBeNull();
   });
   it('неподдерживаемая схема и запрещённое окно не показываются',()=>{
     const f=create();f.componentInstance.placement='coupon_popup';f.detectChanges();expect(f.nativeElement.querySelector('article')).toBeNull();

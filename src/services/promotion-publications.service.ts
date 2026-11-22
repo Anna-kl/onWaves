@@ -16,7 +16,7 @@ export interface PromotionPublication {
 }
 export interface PublicationBatch {
   items:PromotionPublication[];
-  managedSources:{masterId:string;sourceType:string;sourceId:string}[];
+  managedSources:{masterId:string;sourceType:string;sourceId:string;placements?:string[]|null}[];
   failed?:boolean;
   nextCursor?:string|null;
 }
@@ -46,7 +46,8 @@ export class PromotionPublicationsService {
       return ()=>subscription.unsubscribe();
     }).pipe(shareReplay({bufferSize:1,refCount:true}));
   }
-  managed(master:string|null|undefined,type:string,sourceId?:string):boolean {
-    return this.latest.managedSources.some(s=>s.masterId===master&&(type==='welcome'?s.sourceType.startsWith('welcome_'):s.sourceType===type)&&(!sourceId||s.sourceId===sourceId));
+  managed(master:string|null|undefined,type:string,sourceId?:string,placement='profile'):boolean {
+    return this.latest.managedSources.some(s=>s.masterId===master&&(type==='welcome'?s.sourceType.startsWith('welcome_'):s.sourceType===type)&&(!sourceId||s.sourceId===sourceId)
+      &&(s.placements==null||s.placements.includes(placement)));
   }
 }

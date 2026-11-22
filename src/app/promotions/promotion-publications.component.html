@@ -13,10 +13,12 @@
           <img *ngIf="!imageErrors.has(p.id + url)" [src]="url" [alt]="p.content.imageAlt || ''" loading="lazy" (error)="imageErrors.add(p.id + url)">
         </figure>
         <div class="publication__body">
-          <p class="publication__badge">{{ badge(p) }}</p>
-          <h3>{{ compact ? (p.content.shortTitle || p.content.offer.title) : p.content.offer.title }}</h3>
+          <p class="publication__badge" *ngIf="!compact || badge(p) !== 'Предложение'">{{ badge(p) }}</p>
+          <h3 *ngIf="compact; else fullTitle"><a class="publication__compact-link" [routerLink]="compactPath(p)">{{ p.content.shortTitle || p.content.offer.title }}<span aria-hidden="true">↗</span></a></h3>
+          <ng-template #fullTitle><h3>{{ p.content.offer.title }}</h3></ng-template>
           <p class="publication__lead" *ngIf="!compact && p.content.offer.description">{{ p.content.offer.description }}</p>
-          <p class="publication__status">{{ status(p) }}</p>
+          <p class="publication__status" *ngIf="!compact || p.status !== 'open' || !deadline(p)">{{ status(p) }}</p>
+          <p class="publication__status" *ngIf="compact && p.status === 'open' && deadline(p) as end">По {{ end | date:'d MMMM':'+0300' }} включительно</p>
           <ng-container *ngIf="!compact">
             <div class="publication__gallery" *ngIf="gallery(p).length"><ng-container *ngFor="let url of gallery(p)"><img *ngIf="!imageErrors.has(p.id + url)" [src]="url" [alt]="p.content.imageAlt || ''" loading="lazy" (error)="imageErrors.add(p.id + url)"></ng-container></div>
             <div class="publication__prices" *ngIf="p.facts.seats as seats">
