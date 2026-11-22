@@ -25,7 +25,7 @@
 
         <ng-container *ngIf="!isLoading && !loadError">
           <app-booking-benefits class="w100" [masterId]="id" [slug]="profileSlug" [services]="services"
-            [dayId]="daySetInterval?.dayId ?? dayId" [awardId]="awardId"></app-booking-benefits>
+            [dayId]="daySetInterval?.dayId ?? dayId" [awardId]="awardId" [couponOnly]="couponOnly"></app-booking-benefits>
           <div class="schedule-message" *ngIf="restoreMessage" role="status">
             Не удалось восстановить выбранную запись. Выберите дату и время ещё раз.
           </div>

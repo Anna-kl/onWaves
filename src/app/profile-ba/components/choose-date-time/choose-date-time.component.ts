@@ -51,6 +51,7 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
   serviceId: string | null = null;
   pointId: string | null = null;
   awardId: string | null = null;
+  couponOnly = false;
   services: subGroup[] = [];
   private prizeServices: subGroup[] = [];
   duration = 0;
@@ -94,6 +95,7 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
         this.serviceId = serviceId;
         this.pointId = query.get('point');
         this.awardId = query.get('award');
+        this.couponOnly = !!query.get('offerServices');
         this.loadPage(profileLink, serviceId);
       });
   }
