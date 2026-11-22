@@ -226,7 +226,8 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   offersPoint(svc: Service | subGroup): boolean {
-    return serviceOfferedAtPoint(svc, this.pointId);
+    return (!this.offerServiceIds.size || (!!svc.id && this.offerServiceIds.has(svc.id)))
+      && serviceOfferedAtPoint(svc, this.pointId);
   }
 
   workLocationLabel(svc: Service | subGroup): string | null {
@@ -312,6 +313,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
   @Input() profileId: string | null = null;
   /** Если задана, в прайсе остаются услуги «на месте» этой точки. */
   @Input() pointId: string | null = null;
+  @Input() offerServiceIds: ReadonlySet<string> = new Set();
   @Input() chooseServices: subGroup[] = [];
   @Output() setServices = new EventEmitter<subGroup[]>();
   private reload$ = new BehaviorSubject<string|null>(null);

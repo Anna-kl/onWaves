@@ -58,6 +58,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   businessProfile: IViewBusinessProfile | null = null;
   fixedPoints: IWorkLocation[] = [];
   selectedPointId: string | null = null;
+  offerServiceIds: ReadonlySet<string> = new Set();
   readonly pointLine = fixedPointLine;
   preSelectedServiceId: string | null = null;
   /** Не перескакивать автоматически на выбор даты (возврат с выбора дня по «Назад»). */
@@ -181,6 +182,10 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   // }
 
   ngOnInit(): void {
+    const offerServices = this._activateRoute.snapshot.queryParamMap.get('offerServices');
+    this.offerServiceIds = new Set((offerServices ?? '').split(',').filter(
+      id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id),
+    ));
     this.preSelectedServiceId = this._activateRoute.snapshot.queryParamMap.get('serviceId');
     this.suppressAutoDate = this._activateRoute.snapshot.queryParamMap.get('noAutoDate') === '1';
     this._profileData.sendProfileBA.pipe(take(1)).subscribe(result => {
@@ -283,6 +288,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   }
 
   checkedService(subGroup: subGroup){
+      if (this.offerServiceIds?.size && (!subGroup.id || !this.offerServiceIds.has(subGroup.id))) return;
       if (subGroup.paymentForType === PaymentForType.ForHour) {
         const modalRef = this.modalService.open(ChooseTimeModalComponent);
         // Модал закрывается через close(null) при отмене — это resolve, а не reject.
@@ -389,6 +395,11 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   private bookingQuery(serviceId: string | null | undefined): Record<string, string> {
     const query: Record<string, string> = {};
     if (serviceId) query['serviceId'] = serviceId;
+    if (this.offerServiceIds?.size) {
+      query['offerServices'] = [...this.offerServiceIds].join(',');
+      const selected = this.chooseServices.map(service => service.id).filter(Boolean);
+      if (selected.length > 1) query['services'] = selected.join(',');
+    }
     const point = this.bookingPointId();
     if (point) query['point'] = point;
     return query;

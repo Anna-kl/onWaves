@@ -202,7 +202,8 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
   private loadService(profileId: string, serviceId: string) {
     this.prizeServices = [];
     const raw = this.route.snapshot.queryParamMap.get('services');
-    const ids = this.route.snapshot.queryParamMap.get('award') && raw ? [...new Set(raw.split(','))].slice(0, 20) : [];
+    const ids = (this.route.snapshot.queryParamMap.get('award')
+      || this.route.snapshot.queryParamMap.get('offerServices')) && raw ? [...new Set(raw.split(','))].slice(0, 20) : [];
     if (ids.length > 1 && ids.includes(serviceId)) {
       return forkJoin(ids.map(id => this.groupService.getServiceById(profileId, id))).pipe(
         tap(rows => this.prizeServices = rows), map(rows => rows[0]),
@@ -310,8 +311,10 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
     if (this.pointId) query['point'] = this.pointId;
     const campaign = this.route.snapshot.queryParamMap.get('promoCampaign');
     if (campaign) query['promoCampaign'] = campaign;
-    if (this.awardId) {
-      query['award'] = this.awardId;
+    const offer = this.route.snapshot.queryParamMap.get('offerServices');
+    if (offer) query['offerServices'] = offer;
+    if (this.awardId) query['award'] = this.awardId;
+    if (this.awardId || offer) {
       const services = this.route.snapshot.queryParamMap.get('services');
       if (services) query['services'] = services;
     }

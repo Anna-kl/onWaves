@@ -534,7 +534,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     this.prizeRecordId = null;
     this.prizeBlocked = false;
     this.couponRefusal = null;
-    const awardId$ = this.ultrasoundSelected || this.ordinaryUltrasound ? of(null)
+    const couponOnly = !!this.activatedRoute.snapshot.queryParamMap.get('offerServices');
+    const awardId$ = this.ultrasoundSelected || this.ordinaryUltrasound || couponOnly ? of(null)
       : explicitAward ? of(explicitAward) : this._giveaways.findBookingPrize(masterId, ids, clientId);
     this.quoteSub = awardId$.pipe(
       switchMap((awardId): Observable<unknown> => {
@@ -557,7 +558,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     const campaign = this.selectedPromoCampaign;
     return forkJoin({
       welcome: campaign ? of(null) : this._welcome.quote(masterId, ids, clientId),
-      promo: this.ordinaryProfilePromo ? of(null) : this._promoSeats.quoteForBooking(masterId, ids, clientId, dayId, campaign),
+      promo: this.ordinaryProfilePromo || this.activatedRoute.snapshot.queryParamMap.get('offerServices')
+        ? of(null) : this._promoSeats.quoteForBooking(masterId, ids, clientId, dayId, campaign),
     }).pipe(tap(({ welcome, promo: response }) => {
       let promo = response;
       if (this.ordinaryUltrasound && response?.exclusive) promo = null;
@@ -792,7 +794,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   private restoreServices(profileId: string, firstId: string): Observable<subGroup> {
     this.restoredPrizeServices = [];
     const raw = this.activatedRoute.snapshot.queryParamMap.get('services');
-    const ids = this.activatedRoute.snapshot.queryParamMap.get('award') && raw ? [...new Set(raw.split(','))].slice(0, 20) : [];
+    const ids = (this.activatedRoute.snapshot.queryParamMap.get('award')
+      || this.activatedRoute.snapshot.queryParamMap.get('offerServices')) && raw ? [...new Set(raw.split(','))].slice(0, 20) : [];
     if (ids.length > 1 && ids.includes(firstId)) {
       return forkJoin(ids.map(id => this.groupService.getServiceById(profileId, id))).pipe(
         tap(services => this.restoredPrizeServices = services), map(services => services[0]),
@@ -1148,8 +1151,10 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     const campaign = this.activatedRoute.snapshot.queryParamMap.get('promoCampaign');
     if (campaign) next['promoCampaign'] = campaign;
     const award = this.activatedRoute.snapshot.queryParamMap.get('award');
-    if (award) {
-      next['award'] = award;
+    const offer = this.activatedRoute.snapshot.queryParamMap.get('offerServices');
+    if (offer) next['offerServices'] = offer;
+    if (award) next['award'] = award;
+    if (award || offer) {
       const services = this.activatedRoute.snapshot.queryParamMap.get('services');
       if (services) next['services'] = services;
     }

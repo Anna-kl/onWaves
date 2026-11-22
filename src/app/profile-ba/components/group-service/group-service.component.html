@@ -56,8 +56,9 @@
             </div>
           </section>
           <section class="service-list-section" *ngIf="businessProfile">
-            <app-booking-benefits [masterId]="businessProfile.id" [slug]="businessProfile.link" [services]="chooseServices" (priceChange)="onSelectionPrice($event)"></app-booking-benefits>
-            <div class="point-chips" *ngIf="fixedPoints.length > 1">
+            <app-booking-benefits [masterId]="businessProfile.id" [slug]="businessProfile.link" [services]="chooseServices"
+                                  [couponOnly]="offerServiceIds.size > 0" (priceChange)="onSelectionPrice($event)"></app-booking-benefits>
+            <div class="point-chips" *ngIf="fixedPoints.length > 1 && !offerServiceIds.size">
               <p class="point-chips__label">Куда прийти</p>
               <button type="button" class="point-chips__btn" *ngFor="let point of fixedPoints"
                       [class.point-chips__btn--on]="point.id === selectedPointId"
@@ -70,7 +71,8 @@
                 [isUpdate]="false"
                 [profileId]="businessProfile.id!"
                 [serviceId]="preSelectedServiceId"
-                [pointId]="fixedPoints.length > 1 ? selectedPointId : null"
+                [pointId]="fixedPoints.length > 1 || offerServiceIds.size ? selectedPointId : null"
+                [offerServiceIds]="offerServiceIds"
                 [canBook]="!businessProfile.isPromo"
                 (setServices)="setService($event)">
               </app-accordion>

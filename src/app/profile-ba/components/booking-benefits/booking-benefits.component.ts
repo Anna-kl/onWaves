@@ -26,6 +26,7 @@ export class BookingBenefitsComponent implements OnChanges {
   @Input() services: subGroup[] = [];
   @Input() dayId: string | null = null;
   @Input() awardId: string | null = null;
+  @Input() couponOnly = false;
   @Output() priceChange = new EventEmitter<BookingPrice | null>();
   price: BookingPrice | null = null;
   notice: string | null = null;
@@ -46,7 +47,7 @@ export class BookingBenefitsComponent implements OnChanges {
     const ids = this.services.map(s => s.id).filter((id): id is string => !!id);
     if (!isPlatformBrowser(this.platform) || !this.masterId || !ids.length) return;
     const masterId = this.masterId;
-    const { awardId, dayId, services, slug } = this;
+    const { awardId, couponOnly, dayId, services, slug } = this;
     this.request = this.store.select(selectProfileMainClient).pipe(
       map(profile => this.welcome.isLoggedIn ? profile?.id ?? null : null),
       distinctUntilChanged(),
@@ -56,7 +57,7 @@ export class BookingBenefitsComponent implements OnChanges {
         this.failed = false;
         this.priceChange.emit(null);
       }),
-      switchMap(clientId => (awardId ? of(awardId) : this.giveaways.findBookingPrize(masterId, ids, clientId)).pipe(
+      switchMap(clientId => (couponOnly ? of(null) : awardId ? of(awardId) : this.giveaways.findBookingPrize(masterId, ids, clientId)).pipe(
         switchMap(prize => prize
           ? this.giveaways.prizeQuote(prize, ids, clientId, dayId).pipe(map(load => {
             this.notice = bookingPrizeIssue(load);
@@ -64,7 +65,7 @@ export class BookingBenefitsComponent implements OnChanges {
           }))
           : forkJoin({
             welcome: this.welcome.quote(masterId, ids, clientId),
-            promo: this.promos.quoteForBooking(masterId, ids, clientId, dayId),
+            promo: couponOnly ? of(null) : this.promos.quoteForBooking(masterId, ids, clientId, dayId),
           }).pipe(map(({ welcome, promo }) => bookingPrice(services, welcome, promo, true, slug)))),
         catchError(() => {
           this.failed = true;
