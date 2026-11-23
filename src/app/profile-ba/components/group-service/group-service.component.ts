@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser, Location } from '@angular/common';
 import {
   AfterViewInit,
   Component,
@@ -32,6 +32,7 @@ import { IWorkLocation } from 'src/app/DTO/views/IWorkLocation';
 import { WorkLocationType } from 'src/app/DTO/enums/workLocationType';
 import { fixedPointLine, fixedPointsOf, serviceOfferedAtPoint, serviceWorkLocationType } from 'src/helpers/common/address';
 import { BookingPrice } from '../../helpers/booking-price';
+import { bookingHours, bookingServiceIds } from '../../helpers/booking-service-selection';
 import { formatAmount } from '../../../../helpers/common/welcome-coupon';
 
 @Component({
@@ -61,6 +62,8 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   offerServiceIds: ReadonlySet<string> = new Set();
   readonly pointLine = fixedPointLine;
   preSelectedServiceId: string | null = null;
+  preSelectedServiceIds: string[] = [];
+  private restoredHours = new Map<string, number>();
   /** Не перескакивать автоматически на выбор даты (возврат с выбора дня по «Назад»). */
   suppressAutoDate = false;
   selectionQuote: BookingPrice | null = null;
@@ -77,6 +80,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
               private messageService: ToastService,
               private modalService: NgbModal,
               private profileService: ProfileService,
+              private location: Location,
               @Inject(PLATFORM_ID) private platformId: object,
               private destroyRef: DestroyRef) {
 
@@ -126,30 +130,22 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     return fixed ? this.selectedPointId : null;
   }
 
-  chooseDate(carryServiceId = false){
+  chooseDate(){
     if (this.businessProfile?.isPromo) {
       return;
     }
     if (this.chooseServices.length > 0) {
-      this._profileData.transferChooseService(this.chooseServices)
-      if (this.chooseServices.filter(_ => !_.isTimeUnlimited).length === 0){
-        const serviceId = this.chooseServices[0]?.id ?? this.preSelectedServiceId;
-        this._route.navigate(['../confirm-record'], {
+      const queryParams = this.bookingQuery();
+      this._profileData.transferChooseService(this.chooseServices);
+      if (isPlatformBrowser(this.platformId)) {
+        const returnUrl = this._route.createUrlTree([], {
           relativeTo: this._activateRoute,
-          queryParams: this.bookingQuery(serviceId)
+          queryParams: { ...queryParams, noAutoDate: 1 },
         });
-      } else {
-        // serviceId обязателен на экране выбора даты: без него он сразу редиректит
-        // обратно в профиль, и путь «услуга → дата» вообще непроходим. Плюс по нему
-        // считается canAdd и длительность, а «Назад» возвращает на этот шаг.
-        const serviceId = (carryServiceId ? this.preSelectedServiceId : null)
-          ?? this.chooseServices[0]?.id
-          ?? this.preSelectedServiceId;
-        this._route.navigate(['../choose-date'], {
-          relativeTo: this._activateRoute,
-          queryParams: this.bookingQuery(serviceId),
-        });
+        this.location.replaceState(this._route.serializeUrl(returnUrl), '', this.location.getState());
       }
+      const next = this.chooseServices.every(service => service.isTimeUnlimited) ? '../confirm-record' : '../choose-date';
+      this._route.navigate([next], { relativeTo: this._activateRoute, queryParams });
     } else {
       this.showError();
     }
@@ -182,12 +178,14 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   // }
 
   ngOnInit(): void {
-    const offerServices = this._activateRoute.snapshot.queryParamMap.get('offerServices');
-    this.offerServiceIds = new Set((offerServices ?? '').split(',').filter(
+    const query = this._activateRoute.snapshot.queryParamMap;
+    this.offerServiceIds = new Set((query.get('offerServices') ?? '').split(',').filter(
       id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id),
     ));
-    this.preSelectedServiceId = this._activateRoute.snapshot.queryParamMap.get('serviceId');
-    this.suppressAutoDate = this._activateRoute.snapshot.queryParamMap.get('noAutoDate') === '1';
+    this.preSelectedServiceId = query.get('serviceId');
+    this.preSelectedServiceIds = bookingServiceIds(this.preSelectedServiceId, query.get('services'));
+    this.restoredHours = bookingHours(query.get('hours'));
+    this.suppressAutoDate = query.get('noAutoDate') === '1' || this.preSelectedServiceIds.length > 1;
     this._profileData.sendProfileBA.pipe(take(1)).subscribe(result => {
       this.businessProfile = result;
       if (!result) {
@@ -290,6 +288,14 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   checkedService(subGroup: subGroup){
       if (this.offerServiceIds?.size && (!subGroup.id || !this.offerServiceIds.has(subGroup.id))) return;
       if (subGroup.paymentForType === PaymentForType.ForHour) {
+        const id = subGroup.id;
+        const restoredDuration = id ? this.restoredHours.get(id) : undefined;
+        if (id) this.restoredHours.delete(id);
+        if (applyHourlyDuration(subGroup, restoredDuration)) {
+          this.chooseServices = [...this.chooseServices, subGroup];
+          this.services$.next(subGroup);
+          return;
+        }
         const modalRef = this.modalService.open(ChooseTimeModalComponent);
         // Модал закрывается через close(null) при отмене — это resolve, а не reject.
         // Без проверки услуга попадала в заказ с duration = null и ценой 0,
@@ -304,7 +310,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
           this.chooseServices = [...this.chooseServices, subGroup];
           this.services$.next(subGroup);
           if (subGroup.id === this.preSelectedServiceId && !this.suppressAutoDate) {
-            this.chooseDate(true);
+            this.chooseDate();
           }
         }).catch(() => {
           // Закрытие по Esc/клику вне окна — тоже отмена выбора.
@@ -392,16 +398,21 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     }
   }
 
-  private bookingQuery(serviceId: string | null | undefined): Record<string, string> {
+  private bookingQuery(): Record<string, string> {
     const query: Record<string, string> = {};
-    if (serviceId) query['serviceId'] = serviceId;
-    if (this.offerServiceIds?.size) {
-      query['offerServices'] = [...this.offerServiceIds].join(',');
-      const selected = this.chooseServices.map(service => service.id).filter(Boolean);
-      if (selected.length > 1) query['services'] = selected.join(',');
-    }
+    const selectedIds = this.chooseServices.map(service => service.id).filter((id): id is string => !!id);
+    const ids = [...new Set([...this.preSelectedServiceIds.filter(id => selectedIds.includes(id)), ...selectedIds])];
+    if (ids.length) query['serviceId'] = ids[0];
+    if (ids.length > 1) query['services'] = ids.join(',');
+    const hours = this.chooseServices
+      .filter(service => service.id && service.paymentForType === PaymentForType.ForHour && service.duration)
+      .map(service => `${service.id}:${service.duration}`);
+    if (hours.length) query['hours'] = hours.join(',');
     const point = this.bookingPointId();
     if (point) query['point'] = point;
+    const campaign = this._activateRoute.snapshot.queryParamMap.get('promoCampaign');
+    if (campaign) query['promoCampaign'] = campaign;
+    if (this.offerServiceIds?.size) query['offerServices'] = [...this.offerServiceIds].join(',');
     return query;
   }
 
@@ -427,7 +438,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
       if (this.preSelectedServiceId && !this.suppressAutoDate) {
         const preSelected = this.chooseServices.find(s => s.id === this.preSelectedServiceId);
         if (preSelected && preSelected.paymentForType !== PaymentForType.ForHour) {
-          this.chooseDate(true);
+          this.chooseDate();
         }
       }
   }

@@ -1,5 +1,5 @@
-import { HttpEventType } from '@angular/common/http';
-import { Component, DestroyRef, Input, OnDestroy, OnInit } from '@angular/core';
+import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
+import { Component, DestroyRef, ElementRef, Input, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { catchError, concatMap, filter, finalize, forkJoin, Observable, of, shareReplay, Subscription, switchMap, take, tap, timer } from 'rxjs';
@@ -21,6 +21,7 @@ interface Attachment {
   upload?: Subscription;
   replacement?: Attachment;
   replaces?: Attachment;
+  replaceableDraftId?: string;
 }
 
 @Component({
@@ -30,10 +31,13 @@ interface Attachment {
 })
 export class ReviewsUserComponent implements OnInit, OnDestroy {
   @Input() recordId!: string;
-  @Input() clientId!: string;
   @Input() eligibility!: ReviewEligibility;
   @Input() name = '';
   @Input() services: string[] = [];
+
+  @ViewChild('doneButton') set doneButton(button: ElementRef<HTMLButtonElement> | undefined) {
+    button?.nativeElement.focus();
+  }
 
   readonly stars = [1, 2, 3, 4, 5];
   readonly money = formatRub;
@@ -135,7 +139,10 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
       return;
     }
     previous.error = undefined;
-    const candidate: Attachment = { name: file.name, kind, file, preview: URL.createObjectURL(file), state: 'uploading', progress: null, replaces: previous };
+    const candidate: Attachment = {
+      name: file.name, kind, file, preview: URL.createObjectURL(file), state: 'uploading', progress: null,
+      replaces: previous, replaceableDraftId: kind === previous.kind ? previous.replaceableDraftId : undefined,
+    };
     previous.replacement = candidate;
     this.upload(candidate);
   }
@@ -213,8 +220,9 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
     }
     // A failed/previous draft still occupies its server slot until DELETE has completed.
     const cleanup$: Observable<unknown> = this.pendingCleanups.size ? forkJoin([...this.pendingCleanups]) : of(null);
+    const replaceMediaId = item.replaces?.media?.id ?? item.replaces?.ticket?.id ?? item.replaceableDraftId;
     const ticket$: Observable<ReviewMediaView> = cleanup$.pipe(switchMap(() => item.ticket ? of(item.ticket)
-      : this.api.initiateUpload(this.recordId, item.kind, item.replaces?.media?.id ?? item.replaces?.ticket?.id)));
+      : this.api.initiateUpload(this.recordId, item.kind, replaceMediaId)));
     item.upload = ticket$.pipe(
       tap(ticket => item.ticket = ticket),
       switchMap(ticket => this.api.upload(ticket, file)),
@@ -232,6 +240,12 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
         }
       },
       error: error => {
+        if (error instanceof HttpErrorResponse && error.status === 409 && error.error?.reason === 'media_limit'
+          && item.kind === 'video' && !item.replaces && !item.ticket && typeof error.error.replaceableDraftId === 'string') {
+          item.replaceableDraftId = error.error.replaceableDraftId;
+          this.failed(item, 'В черновике уже есть видео. Нажмите «Изменить» и выберите видео заново, чтобы заменить его.');
+          return;
+        }
         if (error?.status === 409 && item.ticket) {
           this.waitForMedia(item, item.ticket.id);
           return;
@@ -250,9 +264,14 @@ export class ReviewsUserComponent implements OnInit, OnDestroy {
       const index = this.attachments.indexOf(previous);
       if (index < 0 || previous.replacement !== item) { this.discard(item); return; }
       previous.replacement = undefined; item.replaces = undefined;
+      const replacedDraftId = item.replaceableDraftId;
+      item.replaceableDraftId = undefined;
       this.attachments = this.attachments.map((attachment, i) => i === index ? item : attachment);
       if (this.editingAttachment === previous) this.editingAttachment = null;
       this.discard(previous);
+      if (replacedDraftId && replacedDraftId === previous.replaceableDraftId) {
+        this.releaseDraft(replacedDraftId);
+      }
     }
   }
 

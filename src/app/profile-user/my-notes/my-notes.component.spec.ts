@@ -1,7 +1,13 @@
+import { CommonModule } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
-import { DestroyRef } from '@angular/core';
+import { Component, DestroyRef } from '@angular/core';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { firstValueFrom, of, throwError } from 'rxjs';
+import { CurrencyType } from 'src/app/DTO/enums/currencyType';
 import { RecordStatus } from 'src/app/DTO/enums/recordStatus';
+import { RecordService } from 'src/services/record.service';
+import { VerifiedReviewsService } from 'src/services/verified-reviews.service';
 
 import { MyNotesComponent } from './my-notes.component';
 
@@ -33,5 +39,56 @@ describe('MyNotesComponent', () => {
     reviews.eligibility.and.returnValue(of({canReview:false,existingReviewId:'existing',reason:'review_already_exists'}));
     await component.getListRecords(); await firstValueFrom(component.records$!);
     expect(component.reviewActions['done']?.eligibility?.existingReviewId).toBe('existing');
+  });
+});
+
+@Component({ selector: 'app-loader-on-waves', template: '' })
+class LoaderStubComponent {}
+
+describe('MyNotesComponent template', () => {
+  it('renders a visit without a price and keeps the review action for the next visit', async () => {
+    const visit = {
+      businessProfile: { id: 'master', name: 'Тестовый мастер' },
+      start: null,
+      duration: 30,
+      methodsPayment: [],
+    };
+    const fixedPrice = { isRange: false, price: 1200, startRange: null, endRange: null, currencyType: CurrencyType.RUB };
+    const visits = [
+      { ...visit, id: 'unpriced', status: RecordStatus.Created, services: [{ name: 'Услуга без цены', price: null }] },
+      {
+        ...visit,
+        id: 'reviewable',
+        status: RecordStatus.Success,
+        services: [{ name: 'Завершённая услуга', price: fixedPrice }, { name: 'Бесплатная услуга', price: { ...fixedPrice, price: 0 } }],
+      },
+    ];
+    TestBed.configureTestingModule({
+      imports: [CommonModule],
+      declarations: [MyNotesComponent, LoaderStubComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'client' }) } } },
+        { provide: Router, useValue: {} },
+        { provide: NgbModal, useValue: {} },
+        { provide: VerifiedReviewsService, useValue: { eligibility: () => of({ canReview: true }) } },
+      ],
+    });
+    TestBed.overrideComponent(MyNotesComponent, {
+      set: { providers: [{ provide: RecordService, useValue: { getUserRecords: () => of(visits) } }] },
+    });
+    await TestBed.compileComponents();
+
+    const fixture = TestBed.createComponent(MyNotesComponent);
+    fixture.detectChanges();
+
+    const list: HTMLElement = fixture.nativeElement;
+    const rows = list.querySelectorAll<HTMLElement>('.accordion_tab');
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelector('.txt-uslugi-price')?.textContent?.trim()).toBe('Цена не указана');
+    expect(rows[0].textContent).toContain('Стоимость не указана');
+    expect(rows[0].textContent).not.toContain('0 руб.');
+    const prices = Array.from(rows[1].querySelectorAll('.txt-uslugi-price'), price => price.textContent?.trim());
+    expect(prices).toEqual(['1200 руб.', '0 руб.']);
+    expect(rows[1].querySelector('.note-review button')?.textContent?.trim()).toBe('Оставить отзыв');
   });
 });

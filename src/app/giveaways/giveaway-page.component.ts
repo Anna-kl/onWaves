@@ -1,8 +1,10 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, DestroyRef, Inject, OnInit, PLATFORM_ID } from '@angular/core';
+import { Component, DestroyRef, Inject, OnInit, Optional, PLATFORM_ID } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { RESPONSE } from '@nguniversal/express-engine/tokens';
+import type { Response } from 'express';
 import { take } from 'rxjs';
 import { GiveawayCampaign, GiveawayLoad } from '../DTO/views/giveaway/giveaway';
 import { UserType } from '../DTO/classes/profiles/profile-user.model';
@@ -43,6 +45,7 @@ export class GiveawayPageComponent implements OnInit {
     private store: Store,
     private destroyRef: DestroyRef,
     @Inject(PLATFORM_ID) platformId: object,
+    @Optional() @Inject(RESPONSE) private response: Response | null,
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
   }
@@ -168,6 +171,7 @@ export class GiveawayPageComponent implements OnInit {
 
   private applyCampaign(load: GiveawayLoad<GiveawayCampaign>): void {
     this.load = load;
+    if (load.kind === 'empty' && !this.isPreview) this.response?.status(404);
     this.applySeo(load.value);
     const masterId = load.kind === 'ready' ? load.value?.master?.id : null;
     if (!masterId || !this.isBrowser || !this.isSvetlana) {

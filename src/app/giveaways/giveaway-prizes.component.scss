@@ -8,7 +8,7 @@
   border-radius: 20px;
   background: #f4fbfb;
 }
-.gw-prize h3 { margin: 0 0 8px; }
+.gw-prize h3 { margin: 0 0 8px; overflow-wrap: anywhere; }
 .gw-prize button, .gw-prize a {
   display: inline-flex;
   align-items: center;
@@ -26,6 +26,14 @@
   cursor: pointer;
 }
 .gw-prize button:focus-visible, .gw-prize a:focus-visible { outline: 3px solid $green-dark; outline-offset: 3px; }
+.gw-prize a.gw-prize__results {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: $green-basic;
+  text-decoration: underline;
+}
 
 .gw-prize__service { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; cursor: pointer; }
 .gw-prize__service input[type='checkbox'], .gw-prize__service input[type='radio'] {

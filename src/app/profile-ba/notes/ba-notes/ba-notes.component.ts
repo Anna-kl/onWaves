@@ -22,7 +22,7 @@ import {getHours, getHoursString, getMinutes,
 import {IViewBusinessProfile} from "../../../DTO/views/business/IViewBussinessProfile";
 import {PaymentMethodType} from "../../../DTO/enums/paymentMethodType";
 
-import { getPriceService, getPriceString } from 'src/helpers/common/price.helpers';
+import { formatRecordedServicePrice, formatRecordedVisitPrice } from 'src/helpers/common/price.helpers';
 import { getColorLine, getStatusDone } from 'src/helpers/constant/notes';
 import { Renderer2 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -183,10 +183,7 @@ export class BANotesComponent implements OnInit, OnDestroy {
     this.messageService.add({severity:'success', summary: 'Создано', detail: 'Изменения сохранены', life:5000});
   }
 
-  closeModal() {
-    this.modalService.dismissAll();
-  }
-  @ViewChild('timeModal') timeModal!: TemplateRef<any>;
+  @ViewChild('timeModal') timeModal!: TemplateRef<unknown>;
   @ViewChild('rescheduleModal') rescheduleModal!: TemplateRef<unknown>;
   rescheduleRecord: IViewScheduleBA | null = null;
   rescheduleDay: IChooseDayOfCalendar | null = null;
@@ -212,6 +209,7 @@ export class BANotesComponent implements OnInit, OnDestroy {
     this.timeSaving = false;
     this.timeModalRef = this.modalService.open(this.timeModal, {
       centered: true, backdrop: 'static', beforeDismiss: () => !this.timeSaving,
+      ariaLabelledBy: 'duration-dialog-title', windowClass: 'duration-edit-window',
     });
   }
 
@@ -369,8 +367,8 @@ getAllTimeWorking(time: number) {
       });
   }
 
-  protected readonly getPriceService = getPriceService;
-  protected readonly getPriceString = getPriceString;
+  protected readonly formatServicePrice = formatRecordedServicePrice;
+  protected readonly formatVisitPrice = formatRecordedVisitPrice;
   protected RecordStatus = RecordStatus;
 
   async ngOnInit(): Promise<void> {

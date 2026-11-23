@@ -70,7 +70,7 @@
               <app-accordion
                 [isUpdate]="false"
                 [profileId]="businessProfile.id!"
-                [serviceId]="preSelectedServiceId"
+                [preSelectedServiceIds]="preSelectedServiceIds"
                 [pointId]="fixedPoints.length > 1 || offerServiceIds.size ? selectedPointId : null"
                 [offerServiceIds]="offerServiceIds"
                 [canBook]="!businessProfile.isPromo"

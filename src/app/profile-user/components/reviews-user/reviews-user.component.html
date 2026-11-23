@@ -1,16 +1,20 @@
-<div class="modal-header review-header">
-  <h2 id="review-dialog-title" class="modal-title fs-5">{{ saved ? 'Отзыв опубликован' : own ? 'Редактировать отзыв' : 'Оставить отзыв' }}</h2>
-  <button type="button" class="review-close" aria-label="Закрыть" [disabled]="busy" (click)="close()"><span class="closeModal" aria-hidden="true"></span></button>
-</div>
-<div class="modal-body" *ngIf="saved; else editor" role="status">
-  <ng-container *ngIf="saved.rewardAmountKopecks as amount">
-    <p class="review-reward">Начислен купон {{ money(amount / 100) }}</p>
-    <p>Действует до {{ saved.rewardExpiresAt | date:'d MMMM yyyy, HH:mm':'+0300' }} МСК.</p>
-    <a class="btn-green review-submit" [routerLink]="['/page-user', clientId]" fragment="review-coupons" (click)="close()">Мои купоны</a>
-  </ng-container>
-  <button type="button" class="btn-transparent" (click)="close()">Готово</button>
+<div class="review-success" *ngIf="saved as result; else editor">
+  <div class="review-success-message" role="status">
+    <h2 id="review-dialog-title">Отзыв опубликован</h2>
+    <div class="review-reward" *ngIf="result.rewardAmountKopecks as amount">
+      <p class="review-reward-title">Начислен купон {{ money(amount / 100) }}</p>
+      <p class="review-reward-expiry" *ngIf="result.rewardExpiresAt as expiresAt">
+        Действует до {{ expiresAt | date:'d MMMM yyyy, HH:mm':'+0300' }}&nbsp;МСК.
+      </p>
+    </div>
+  </div>
+  <button #doneButton type="button" class="btn-green review-done" (click)="close()">Готово</button>
 </div>
 <ng-template #editor>
+  <div class="modal-header review-header">
+    <h2 id="review-dialog-title" class="modal-title fs-5">{{ own ? 'Редактировать отзыв' : 'Оставить отзыв' }}</h2>
+    <button type="button" class="review-close" aria-label="Закрыть" [disabled]="busy" (click)="close()"><span class="closeModal" aria-hidden="true"></span></button>
+  </div>
   <div class="modal-body" *ngIf="loading || loadError; else fields" role="status">
     {{ loadError || 'Открываем отзыв…' }}
   </div>

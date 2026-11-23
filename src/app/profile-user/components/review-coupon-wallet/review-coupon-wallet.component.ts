@@ -2,7 +2,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Component, DestroyRef, Inject, Input, OnChanges, PLATFORM_ID } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Subscription } from 'rxjs';
-import { ReviewRewardWallet } from 'src/app/DTO/views/promo/review-rewards';
+import { ReviewRewardCoupon, ReviewRewardWallet } from 'src/app/DTO/views/promo/review-rewards';
 import { formatRub } from 'src/helpers/common/welcome-coupon';
 import { ReviewRewardsService } from 'src/services/review-rewards.service';
 
@@ -16,6 +16,7 @@ import { ReviewRewardsService } from 'src/services/review-rewards.service';
 export class ReviewCouponWalletComponent implements OnChanges {
   @Input() profileId?: string | null;
   wallet: ReviewRewardWallet | null = null;
+  activeCoupons: ReviewRewardCoupon[] = [];
   loading = false;
   failed = false;
   readonly money = formatRub;
@@ -37,11 +38,15 @@ export class ReviewCouponWalletComponent implements OnChanges {
     this.loading = true;
     this.failed = false;
     this.wallet = null;
+    this.activeCoupons = [];
     this.request = this.api.mine().pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.loading = false),
     ).subscribe({
-      next: wallet => this.wallet = wallet,
+      next: wallet => {
+        this.wallet = wallet;
+        this.activeCoupons = wallet.items.filter(coupon => coupon.availableKopecks > 0 || coupon.reservedKopecks > 0);
+      },
       error: () => this.failed = true,
     });
   }

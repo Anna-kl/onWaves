@@ -9,6 +9,7 @@ import { subGroup } from '../../../DTO/views/services/IViewSubGroups';
 import { BOOKING_TIMEZONE } from '../../helpers/booking-date';
 import { ProfileDataService } from '../../services/profile-data.service';
 import { ChooseDateTimeComponent } from './choose-date-time.component';
+import { GroupServiceComponent } from '../group-service/group-service.component';
 
 describe('Почасовая запись: календарь', () => {
   let router: jasmine.SpyObj<Router>;
@@ -110,5 +111,52 @@ describe('Приз v2: несколько услуг в календаре', () 
     expect(transfer).toHaveBeenCalledWith(services);
     expect(schedules.getWorkDaysInMonth.calls.mostRecent().args.slice(3)).toEqual([null, null, 70]);
     component.ngOnDestroy();
+  });
+});
+
+describe('Обычная запись с несколькими услугами', () => {
+  it('при возврате и повторном переходе сохраняет обе услуги и их суммарное время', () => {
+    const services = [
+      { id: 'cats', paymentForType: PaymentForType.ForService, duration: 60, price: { price: 1000 } },
+      { id: 'dogs', paymentForType: PaymentForType.ForHour, duration: 120, price: { price: 2000 } },
+    ] as subGroup[];
+    const route = { snapshot: {
+      paramMap: convertToParamMap({ id: 'sample' }),
+      queryParamMap: convertToParamMap({ serviceId: 'cats', noAutoDate: '1' }),
+    } };
+    const router = jasmine.createSpyObj<Router>('Router', ['navigate', 'createUrlTree', 'serializeUrl']);
+    const history = jasmine.createSpyObj<Location>('Location', ['replaceState', 'getState']);
+    const data = new ProfileDataService();
+    const picker = Object.assign(Object.create(GroupServiceComponent.prototype), {
+      chooseServices: services, businessProfile: {}, preSelectedServiceIds: ['cats'],
+      _route: router, _activateRoute: route, _profileData: data, location: history, platformId: 'browser',
+    }) as GroupServiceComponent;
+    picker.chooseDate();
+    const expected = { serviceId: 'cats', services: 'cats,dogs', hours: 'dogs:120' };
+    expect(router.navigate.calls.mostRecent().args[1]?.queryParams).toEqual(expected);
+    expect(router.createUrlTree).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: { ...expected, noAutoDate: 1 },
+    }));
+    expect(history.replaceState).toHaveBeenCalled();
+
+    route.snapshot.queryParamMap = convertToParamMap(expected);
+    const schedules = jasmine.createSpyObj<ScheduleService>('ScheduleService', ['getWorkDaysInMonth']);
+    schedules.getWorkDaysInMonth.and.returnValue(of([]));
+    const dogCatalog = { ...services[1], duration: null, price: { price: 1000 } };
+    const calendar = new ChooseDateTimeComponent(schedules,
+      { getServiceById: (_: string, id: string) => of(id === 'cats' ? services[0] : dogCatalog) } as unknown as GroupService,
+      { translateLink: () => of({ data: 'master' }), getViewProfile: () => of({}) } as unknown as ProfileService,
+      router, history, route as ActivatedRoute, data);
+    calendar.serviceId = 'cats';
+    calendar.loadPage('sample', 'cats');
+    expect(calendar.services.map(service => service.id)).toEqual(['cats', 'dogs']);
+    expect(calendar.services[1].price.price).toBe(2000);
+    expect(dogCatalog.price.price).toBe(1000);
+    expect(calendar.duration).toBe(180);
+    expect(schedules.getWorkDaysInMonth.calls.mostRecent().args.slice(3)).toEqual([null, null, 180]);
+    calendar.inBack();
+    expect(router.navigate.calls.mostRecent().args[0]).toEqual(['../choose-service']);
+    expect(router.navigate.calls.mostRecent().args[1]?.queryParams).toEqual({ ...expected, noAutoDate: 1 });
+    calendar.ngOnDestroy();
   });
 });

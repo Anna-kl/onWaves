@@ -25,8 +25,14 @@
     <h2>{{ status(order) }}</h2><p class="orders__note">Смета № {{ order.quoteId.slice(0,8) }}</p>
     <p>{{ master ? order.clientName || 'Клиент' : order.masterName }} <a *ngIf="master && order.clientPhone" [href]="'tel:' + order.clientPhone">{{ order.clientPhone }}</a></p>
     <ul><li *ngFor="let row of order.summary.rows"><span>{{ row.label }}<details *ngIf="row.giftNote"><summary>Условия подарка</summary><small>{{ row.giftNote }}</small></details></span><b>{{ row.amount | number:'1.0-2' }} ₽</b></li></ul>
-    <dl><div><dt>Подарок</dt><dd>−{{ order.summary.giftDiscountAmount | number:'1.0-2' }} ₽</dd></div><div><dt>{{ order.status === 3 ? 'Купон использован' : order.status === 2 ? 'Резерв купона освобождён' : 'Купон зарезервирован' }}</dt><dd>{{ order.summary.couponDiscountAmount | number:'1.0-2' }} ₽</dd></div>
-    <div class="orders__total"><dt>Сумма по смете</dt><dd>{{ order.summary.amountIsFrom ? 'от ' : '' }}{{ order.summary.total | number:'1.0-2' }} ₽</dd></div></dl>
+    <dl>
+      <div><dt>Подарок</dt><dd>−{{ order.summary.giftDiscountAmount | number:'1.0-2' }} ₽</dd></div>
+      <div *ngIf="order.summary.couponDiscountAmount > 0">
+        <dt>{{ order.status === 3 ? 'Купон использован' : order.status === 2 ? 'Резерв купона освобождён' : 'Купон зарезервирован' }}</dt>
+        <dd>{{ order.summary.couponDiscountAmount | number:'1.0-2' }} ₽</dd>
+      </div>
+      <div class="orders__total"><dt>Сумма по смете</dt><dd>{{ order.summary.amountIsFrom ? 'от ' : '' }}{{ order.summary.total | number:'1.0-2' }} ₽</dd></div>
+    </dl>
     <label *ngIf="master && order.status === 0"><input type="checkbox" [(ngModel)]="finalPriceConfirmed[order.quoteId]" [disabled]="busy"> Подтверждаю состав и окончательную сумму этой сметы. При изменении работ согласую с клиентом новую смету.</label>
     <div class="orders__actions"><button *ngIf="master && order.status === 0" class="orders__primary" [disabled]="busy || !finalPriceConfirmed[order.quoteId]" (click)="change(order, 'accept')">Принять заказ</button>
       <button *ngIf="master && order.status === 1" class="orders__primary" [disabled]="busy" (click)="change(order, 'complete')">Подтвердить выполнение</button>

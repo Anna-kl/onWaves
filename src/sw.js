@@ -8,6 +8,27 @@ const PRECACHE_URLS = [
   '/assets/img/favicons/favicon.ico'
 ];
 
+function isGiveawayPage(url) {
+  return /^\/giveaways(?:\/|$)/.test(url.pathname);
+}
+
+async function removeCachedGiveaways() {
+  const cache = await caches.open(CACHE_NAME);
+  for (const request of await cache.keys()) {
+    if (isGiveawayPage(new URL(request.url))) {
+      await cache.delete(request);
+      continue;
+    }
+    const response = await cache.match(request);
+    if (!(response?.headers.get('content-type') || '').includes('text/html')) continue;
+    const html = await response.text();
+    if (html.includes('data-giveaway-phase="') || html.includes('"entriesCloseAt":')
+        || html.includes('"path":"/giveaways/') || /class="[^"]*\bhs-card-offer--giveaway\b/.test(html)) {
+      await cache.delete(request);
+    }
+  }
+}
+
 self.addEventListener('install', function(event) {
   self.skipWaiting(); // Форсируем установку нового воркера
   event.waitUntil(
@@ -28,7 +49,7 @@ self.addEventListener('activate', function(event) {
           }
         })
       );
-    }).then(function() {
+    }).then(removeCachedGiveaways).then(function() {
       return self.clients.claim();
     })
   );
@@ -54,11 +75,13 @@ self.addEventListener('fetch', function(event) {
   if (request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html')) {
     var privatePage = /\/(page-user|profile-user|admin|ba-edit|profilebisacc|cabinet-ba)(\/|$)/.test(requestUrl.pathname)
       || /\/(choose-date|confirm-record2?)(\/|$)/.test(requestUrl.pathname);
+    const giveawayPage = isGiveawayPage(requestUrl);
     event.respondWith(
       fetch(request)
         .then(function(networkResponse) {
           var contentType = networkResponse.headers.get('content-type') || '';
-          if (!privatePage && networkResponse.ok && contentType.includes('text/html')) {
+          if (!privatePage && !giveawayPage && !networkResponse.headers.has('X-OnWaves-Giveaway')
+              && networkResponse.ok && contentType.includes('text/html')) {
             var responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then(function(cache) {
               cache.put(request, responseClone);
@@ -73,6 +96,7 @@ self.addEventListener('fetch', function(event) {
               headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
             });
           }
+          if (giveawayPage) return caches.match('/index.html');
           return caches.match(request).then(function(cachedResponse) {
             return cachedResponse || caches.match('/index.html');
           });

@@ -7,7 +7,7 @@
       <div class="publication-overlay" *ngIf="placement === 'coupon_popup'" (click)="closed.emit()"></div>
       <article class="publication" [class.publication--compact]="compact" [class.publication--popup]="placement === 'coupon_popup'"
         [class.publication--classic]="p.content.offer.templateType === 0" [class.publication--premium]="p.content.offer.templateType === 1" [class.publication--minimal]="p.content.offer.templateType === 2"
-        [attr.data-publication]="p.id" [attr.data-revision]="p.version" [attr.id]="'publication-' + p.id">
+        [attr.data-publication]="p.id" [attr.data-revision]="p.version" [attr.id]="'publication-' + p.id" [attr.data-giveaway-phase]="p.facts.giveaway?.phase">
         <button type="button" class="publication__close" *ngIf="placement === 'coupon_popup'" aria-label="Закрыть" (click)="closed.emit()">×</button>
         <figure *ngIf="image(p) as url" class="publication__media">
           <img *ngIf="!imageErrors.has(p.id + url)" [src]="url" [alt]="p.content.imageAlt || ''" loading="lazy" (error)="imageErrors.add(p.id + url)">
@@ -37,6 +37,8 @@
                   (click)="chooseDefault($event)">Выбрать услугу</a>
               </ng-container>
               <a *ngIf="p.facts.giveaway as draw" class="publication__button" [routerLink]="['/giveaways', draw.code]">Условия розыгрыша</a>
+              <a *ngIf="homeVkPost(p) as vkPost" class="publication__button publication__button--secondary"
+                [href]="vkPost" target="_blank" rel="noopener noreferrer">Пост розыгрыша во ВКонтакте</a>
               <a class="publication__profile" [routerLink]="['/', p.masterSlug]">Страница мастера</a>
             </div>
             <ng-container *ngIf="video(p) as video">

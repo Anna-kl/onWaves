@@ -1,5 +1,7 @@
-import {Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChildren} from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { isPlatformBrowser } from '@angular/common';
+import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, PLATFORM_ID, QueryList, ViewChildren, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, Scroll } from '@angular/router';
 import {DomSanitizer} from "@angular/platform-browser";
 import {IViewAddress} from "../../DTO/views/IViewAddress";
 import {select, Store} from "@ngrx/store";
@@ -11,11 +13,12 @@ import { IViewPost } from 'src/app/DTO/views/posts/IViewPost';
 import { IViewBusinessProfile } from 'src/app/DTO/views/business/IViewBussinessProfile';
 import { resolveAvatarUrl } from 'src/helpers/common/avatar1';
 import { PostService } from 'src/services/posts.service';
-import { filter, forkJoin, mergeMap, Observable, of, skipWhile, Subscription, switchMap, tap } from 'rxjs';
+import { EMPTY, combineLatest, filter, forkJoin, map, mergeMap, Observable, of, skipWhile, startWith, Subscription, switchMap, tap } from 'rxjs';
 import { ProfileService } from 'src/services/profile.service';
 import { WelcomeCouponMe } from 'src/app/DTO/views/promo/welcome-coupon';
+import { GiveawayEntry } from 'src/services/giveaway-entries.service';
 import { WelcomeCouponService } from 'src/services/welcome-coupon.service';
-import { formatRub, welcomeIsFixed, welcomeOfferLine, welcomeReasonText, welcomeTierList } from 'src/helpers/common/welcome-coupon';
+import { formatRub, welcomeDeadlineText, welcomeOfferLine } from 'src/helpers/common/welcome-coupon';
 import { Md5 } from 'ts-md5';
 import { AuthService } from 'src/services/auth.service';
 import { DictionaryService } from 'src/services/dictionary.service';
@@ -27,7 +30,7 @@ import { ServiceRegisterBusinessProfile } from 'src/services/service-register-bu
   styleUrls: ['./personal-page-user.component.scss'],
   providers: [PostService,AuthService]
 })
-export class PersonalPageUserComponent implements OnInit, OnDestroy {
+export class PersonalPageUserComponent implements OnInit, AfterViewInit, OnDestroy {
   addCities() {
     if (this.mainProfileCleint && this.address)
       this._profile.changeCity(this.mainProfileCleint.id!, this.address).subscribe(result => {
@@ -143,16 +146,20 @@ export class PersonalPageUserComponent implements OnInit, OnDestroy {
   mainProfileCleint: IViewBusinessProfile|null = null;
   posts: IViewPost[] = [];
   private unsubscribe$: Subscription|null = null;
+  private welcomeRequest?: Subscription;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  @ViewChildren('benefitAnchor', { read: ElementRef }) private benefitAnchors!: QueryList<ElementRef<HTMLElement>>;
   slice: number = 1;
-  /** Раздел «Мой купон»: состояние права приходит с сервера (coupons/welcome/me). */
-  welcomeMe: WelcomeCouponMe | null = null;
+  activeWelcomeCoupons: WelcomeCouponMe[] = [];
+  welcomeState: 'loading' | 'ready' | 'failed' = 'ready';
+  winningEntries: GiveawayEntry[] = [];
   phoneProofTick = 0;
   routeProfileId: string | null = null;
   protected readonly formatRub = formatRub;
-  protected readonly welcomeTierList = welcomeTierList;
-  protected readonly welcomeIsFixed = welcomeIsFixed;
+  protected readonly welcomeDeadlineText = welcomeDeadlineText;
   protected readonly welcomeOfferLine = welcomeOfferLine;
-  protected readonly welcomeReasonText = welcomeReasonText;
   phoneInput: string|undefined = undefined;
   emailInput: string|undefined = undefined;
   
@@ -183,8 +190,65 @@ export class PersonalPageUserComponent implements OnInit, OnDestroy {
     }
   }
 
+  ngAfterViewInit(): void {
+    if (!this.browser) return;
+    const fragment = this.router.events.pipe(
+      filter((event): event is Scroll => event instanceof Scroll),
+      map(event => event.position ? null : event.anchor),
+      startWith(this.route.snapshot.fragment),
+    );
+    // Цели появляются после загрузки профиля, а роутер сначала сбрасывает прокрутку.
+    combineLatest([fragment, this.benefitAnchors.changes.pipe(startWith(null))]).pipe(
+      switchMap(([id]) => {
+        const anchor = this.benefitAnchors.find(ref => ref.nativeElement.id === id)?.nativeElement;
+        return anchor ? this.followBenefitAnchor(anchor) : EMPTY;
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(anchor => {
+      requestAnimationFrame(() => {
+        if (anchor.isConnected) anchor.scrollIntoView();
+      });
+    });
+  }
+
+  private followBenefitAnchor(anchor: HTMLElement): Observable<HTMLElement> {
+    return new Observable(subscriber => {
+      subscriber.next(anchor);
+      const container = anchor.parentElement;
+      const loading = '.benefit-anchor [data-loading]';
+      if (!container?.querySelector(loading)) {
+        subscriber.complete();
+        return;
+      }
+      // Карточки загружаются независимо и могут сдвинуть цель ниже экрана.
+      const observer = new MutationObserver(() => {
+        if (container.querySelector(loading)) return;
+        subscriber.next(anchor);
+        subscriber.complete();
+      });
+      observer.observe(container, { childList: true, subtree: true });
+      return () => observer.disconnect();
+    });
+  }
+
+  reloadWelcomeCoupons(): void {
+    this.welcomeRequest?.unsubscribe();
+    this.activeWelcomeCoupons = [];
+    this.welcomeState = 'ready';
+    const id = this.mainProfileCleint?.id;
+    if (!id || !this.showPrizes || !this.browser || !this._welcomeCoupon.isLoggedIn) return;
+    this.welcomeState = 'loading';
+    this.welcomeRequest = this._welcomeCoupon.getMine(id).subscribe(wallet => {
+      this.welcomeState = wallet ? 'ready' : 'failed';
+      this.activeWelcomeCoupons = wallet
+        ? (wallet.masterOffers ?? [wallet]).filter(coupon => coupon.status === 'available' || coupon.status === 'reserved')
+        : [];
+    });
+  }
+
   ngOnDestroy(): void {
     this.unsubscribe$?.unsubscribe();
+    this.welcomeRequest?.unsubscribe();
   }
 
   @HostListener('window:scroll', ['$event'])
@@ -247,13 +311,15 @@ export class PersonalPageUserComponent implements OnInit, OnDestroy {
 
     await this.getListCities();
     this._storeService.pipe(
-  // 1) Сначала берём только непустого пользователя
   select(selectProfileMainClient),
-  filter(user => user != null),
-
-  // 2) Как только появится объект user, переключаемся на getRecommends
-  switchMap(user => 
-    this._post.getRecommends(user!.id!, 0, 2).pipe(
+  switchMap(user => {
+    if (!user?.id || (this.mainProfileCleint && this.mainProfileCleint.id !== user.id)) {
+      this.mainProfileCleint = null;
+      this.winningEntries = [];
+      this.reloadWelcomeCoupons();
+    }
+    if (!user?.id) return EMPTY;
+    return this._post.getRecommends(user.id, 0, 2).pipe(
       // 3) В tap сохраняем посты и инициируем загрузку комментариев
       tap(posts => this.posts = posts),
       // 4) Затем с помощью mergeMap + forkJoin ждём ответы для каждого поста без comments
@@ -275,14 +341,13 @@ export class PersonalPageUserComponent implements OnInit, OnDestroy {
               this.addCity = false;
             }
           }
-          if (user?.id) {
-            this._welcomeCoupon.getMine(user.id).subscribe(me => this.welcomeMe = me);
-          }
+          this.reloadWelcomeCoupons();
         // Если нет ни одного запроса — возвращаем пустой поток
         return requests.length ? forkJoin(requests) : of([]);
       })
-    )
-  )
+    );
+  }),
+  takeUntilDestroyed(this.destroyRef),
 )
 // 5) Подписываемся, чтобы всё запустилось
 .subscribe({

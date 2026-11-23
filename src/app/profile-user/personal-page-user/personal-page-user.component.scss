@@ -105,10 +105,25 @@
   flex: 1;
   padding: 1rem;
 
+  .benefit-anchor {
+    display: block;
+    scroll-margin-top: 130px;
+  }
+
+  .coupon-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+
+    button { min-height: 44px; }
+  }
+
   .coupon-banner {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    gap: .75rem;
     background: #e0f7fa;
     border-left: 4px solid $green-light;
     padding: 1rem;
@@ -116,15 +131,20 @@
     border-radius: 4px;
 
     &__text {
-      font-size: 1rem;
-      font-weight: 600;
       color: #004d40;
-      margin-bottom: 0.75rem;
-      text-align: center;
+      overflow-wrap: anywhere;
+
+      h3 { margin: 0 0 .25rem; }
+      p { margin: 0; }
     }
 
+    &__deadline::first-letter { text-transform: uppercase; }
+
     &__btn {
-      align-self: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
       padding: 0.5rem 1.5rem;
       background: $green-light;
       color: #fff;
@@ -144,10 +164,8 @@
       flex-direction: row;
       justify-content: space-between;
       align-items: center;
-      .coupon-banner__text {
-        margin-bottom: 0;
-        text-align: left;
-      }
+
+      .coupon-banner__btn { flex-shrink: 0; }
     }
   }
 

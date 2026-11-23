@@ -20,14 +20,19 @@ OnWaves — **маркетплейс записи**, не платёжный ш�
 | Предложение (BA) | Мастер / салон | Публичная страница по slug, прайс, график, галерея, лента, промо-офферы, CRM клиентов, запись 24/7 |
 | Платформа | OnWaves | SEO-витрина, PWA, Метрика, лендинги набора, уведомления (SMS / MAX / Telegram / Web Push) |
 
-**Позиционирование на витрине:** «онлайн-запись к мастерам и в салоны красоты», «без звонков и комиссий». Категории шире красоты: фото/видео, IT, бытовые услуги, строительство. Монетизация на витрине — **бесплатный вход** (стадия набора предложения). `/oplata` — способы оплаты мастера для клиента, не эквайринг OnWaves.
+**Позиционирование на витрине:** местные мастера (Кашира, Ступино, Озёры, Домодедово и выезд дальше), «запись онлайн без переписки», «без звонков и комиссий». Категории шире красоты: потолки, сантехника, бытовые услуги. Монетизация на витрине — **бесплатный вход**. `/oplata` — способы оплаты мастера для клиента, не эквайринг OnWaves.
 
-**Два маркетинговых контура — не путать:**
+Живые тексты брать из шаблонов, не из снимка сентября. Главная: h1 «Местные мастера. Запись онлайн — без переписки.» Title роута: «Мастера Каширы — онлайн-запись без переписки».
 
-1. **Саморегистрация BA** — `/landing` (гость; авторизованного уводит гард на `/`). CTA «Стать мастером», PWA-установка.
-2. **Ручной набор + реклама** — `/masters`. Оффер «первым 50 страница бесплатно», ИИ-продвижение, CTA в Telegram (`t.me/ANUTTA_K`) и MAX. События: `profiles/get-landing-event` (`masters_click_telegram`, `masters_click_max`). Заход на страницу не оповещает. Живой пример профиля: `/cellings`.
+**Контуры, которые нельзя смешивать:**
 
-**Внутри кабинета** у BA есть отдельный продукт — **промо-страница** (`/ba-edit/:id/promo`, API `landing/`). Это офферы на публичном профиле, не маркетинговые URL `/landing` и `/masters`.
+1. **Саморегистрация BA** — `/landing` (гость; авторизованного уводит гард на `/`). Оффер «Принимайте записи 24/7 — бесплатно и без комиссий», CTA «Стать мастером бесплатно». ИИ-агенты на этом экране — следующий слой, не текущий продукт.
+2. **Ручной набор** — `/masters`. Оффер «Страница с записью, реклама и купон — за наш счёт»: первые 10 мастеров, неделя показов в Директе на город мастера за счёт OnWaves, купон на первую электронную запись нового клиента (200 ₽ от 1 500 ₽, 300 ₽ от 2 000 ₽, 500 ₽ от 7 000 ₽; скидку платит OnWaves). Собирает Анна лично. CTA в Telegram (`t.me/ANUTTA_K`) и MAX. События: `profiles/get-landing-event` (`masters_click_telegram`, `masters_click_max`). Заход на страницу не оповещает. Блок «Личная помощь с поддержкой ИИ» — тексты, обложки и рекламные материалы, не «ИИ-агенты продвигают» и не «первым 50 страница бесплатно».
+3. **Промо в кабинете BA** — `/ba-edit/:id/promo`, API `landing/`. Оффер на публичном профиле. Это не `/landing` и не `/masters`.
+4. **Публикации акций** — `GET promotions/publications`. Один ответ кормит главную, карточку, услуги и окно купона. Суммы, пороги и срок — поля сервера (`welcomeOfferLine`, `welcomeDeadlineText`), не константы лендинга. Дата конца исключительная, календарь Москвы: «1 декабря 00:00» — последний день 30 ноября.
+5. **Розыгрыш** — `/giveaways/:code`. Призы и правила с API. Не переписывать его текстами купона или `/masters`.
+
+Живой рекламный профиль: `/cellings`.
 
 **Каналы:** Яндекс.Метрика `102514111`, Яндекс.Директ (вне этого репо), VK Ads Top.Mail.Ru `3792159`, VK `vk.com/club238581537`, Telegram `t.me/onwaves`, почта `askme@onwaves.online`. Google Analytics / gtag **в рантайме не подключены** (`measurementId` в env — мёртвый хвост Firebase). Не добавляй пиксели «на всякий случай».
 
@@ -71,7 +76,7 @@ OnWaves — **маркетплейс записи**, не платёжный ш�
 
 Редактор всегда по GUID: `/ba-edit/{guid}/uslugi`.
 
-Зарезервированные slug (нельзя как `profile.link`, не класть в sitemap): `catalog`, `landing`, `masters`, `search`, `static`, `ba-edit`, `profilebisacc`, `cabinet-ba`, `sitemap.xml`, `robots.txt`. Критерий ссылки: один сегмент без `/ ? # :` и пробелов, длина ≤ 120.
+Зарезервированные slug (нельзя как `profile.link`, не класть в sitemap): `catalog`, `landing`, `masters`, `search`, `static`, `ba-edit`, `profilebisacc`, `cabinet-ba`, `sitemap.xml`, `robots.txt`, `giveaways`, `admin`, `calculator-order`, `calculator-orders`. Демо-slug `developer`, `user-example`, `bussiness` — отдельно, в `NOINDEX_PROFILE_SLUGS`: страница открыта (200), `noindex, follow`, нет в sitemap и `/catalog`. Критерий ссылки: один сегмент без `/ ? # :` и пробелов, длина ≤ 120.
 
 `ProfileBAModule` импортирует `ProfileBARouting` **раньше** `ProfileBANotesRouting`, иначе slug `notes` перехватит воронку записи.
 
@@ -85,7 +90,11 @@ src/app/
   baedit/            кабинет BA (ленивый BaEditModule + ProfilebisaccModule)
   profile-ba/        публичный профиль + воронка записи + калькулятор + /notes
   profile-user/      кабинет UA
-  pages/             главная, /landing, /masters, чат, список клиентов
+  pages/             главная (витрина мастеров), /landing, /masters, чат
+  giveaways/         публичный розыгрыш, баннер, назначение выигрыша
+  promotions/        публикации акций и страница условий
+  calculator-orders/ заказ клиента и мастера по смете
+  owner-operations/  реестр акций и выплат владельца
   search/            расширенный поиск и выдача
   maks/              CRM клиентов (/clients)
   static/            help, политики, о сервисе
@@ -114,15 +123,20 @@ HTTP-сервисы живут в `src/services/*.ts`. URL: `environment.Uri + '
 
 | Путь | Что | Индекс |
 |------|-----|--------|
-| `/` | Главная: поиск, категории, лента «Рекомендуем / Рядом» | да |
-| `/landing` | Лендинг мастера, саморег | да, гости |
-| `/masters` | Ручной набор + ИИ-продвижение | да |
-| `/search/extsearch` | Форма расширенного поиска | да |
-| `/search/result`, `/search/extsearch/:search` | Выдача | **noindex** |
-| `/:slug` | Публичный профиль (`dynamicSeo` + `dynamicHit`) | да |
+| `/` | Главная: поиск, категории, публикации акций, баннер розыгрыша, все действующие мастера | да; HTML `no-store`, в 60-секундный кеш не класть |
+| `/landing` | Лендинг саморегистрации мастера | да, гости |
+| `/masters` | Ручной набор: страница, реклама и купон для первых 10 | да |
+| `/giveaways/:code` | Розыгрыш (`dynamicSeo` + `dynamicHit`) | да, только если `giveawayIndexable`; иначе noindex. Не кешировать |
+| `/search/extsearch` | Форма расширенного поиска | **noindex**, в sitemap нет (в первом HTML нет своего h1) |
+| `/search/result`, `/search/extsearch/:search` | Выдача | **noindex** + Disallow |
+| `/:slug` | Публичный профиль (`dynamicSeo` + `dynamicHit`) | да, кроме демо-slug |
 | `/:slug/lenta` | Лента постов | через профиль |
+| `/:slug/akcii`, `/:slug/usloviya` | Условия акции профиля | `akcii` в индексе только при заполненном организаторе; места — noindex, пока организатор не указан |
 | `/:slug/choose-service\|choose-date\|confirm-record*` | Воронка записи | **noindex**, не кешировать SSR |
-| `/ba-edit/:id` | Редактор: корень, contacts, rubric, uslugi, galereya, schedule, oplata, promo, arenda-* | noindex + Disallow |
+| `/ba-edit/:id` | Редактор: корень, contacts, rubric, uslugi, galereya, schedule (неделя/день/шаблон), oplata, promo, orders, arenda-* | noindex + Disallow |
+| `/calculator-order/:quoteId`, `/calculator-orders` | Заказ по смете | noindex + Disallow, не кешировать |
+| `/static/promotions/:id` | Условия публикации акции | noindex, не кешировать |
+| `/admin/operations`, `/admin/giveaways` | Выплаты владельца и назначение выигрыша | noindex; SSR без сумм и без персональных данных |
 | `/profilebisacc/:id` | «Как видит клиент» | noindex |
 | `/notes/:id` | Календарь записей BA | noindex |
 | `/cabinet-ba` | Хаб кабинета BA | noindex |
@@ -130,7 +144,7 @@ HTTP-сервисы живут в `src/services/*.ts`. URL: `environment.Uri + '
 | `/chat-page` | Чат (REST; SignalR закомментирован) | noindex |
 | `/notification` | Список уведомлений | noindex |
 | `/catalog` | HTML-каталог ссылок (собирает `server.ts`) | да |
-| `/static/oservice\|help\|pravila\|policies` | Статьи | да |
+| `/static/oservice\|help\|pravila\|policies\|kupon` | Статьи и условия купона | открыты; в sitemap сейчас только oservice, help и `/help/grafik` |
 | `/static/settings` | Настройки (нужен гард) | noindex |
 
 Редиректы закладок: `/grafik/:id` → `ba-edit/:id/schedule`, аналогично `oplata`, `galereya`.
@@ -169,7 +183,8 @@ npm run generateMenu      # node ./node/categories/generateCategories.js
 
 - Любой `window` / `document` / `scrollIntoView` / localStorage / cookie-запись — только под `isPlatformBrowser`. Иначе упадёт Universal.
 - `provideClientHydration()` включает HTTP transfer cache: GET с SSR не должны без нужды дублироваться на клиенте.
-- HTML-кеш в `server.ts`: TTL 60 с, max 500. **Запрещено** кешировать `/choose-date` и `/confirm-record(2)` — слоты устаревают, гидрация рисует «нет окон» поверх закешированных.
+- HTML-кеш в `server.ts`: TTL 60 с, max 500. **Запрещено** кешировать `/choose-date`, `/confirm-record(2)`, `/giveaways`, `/calculator-order(s)`, `/static/promotions`, `/admin`, `/page-user`, `/profile-user`. Слоты и фазы розыгрыша устаревают быстрее минуты. `/` и `/giveaways` отдают `Cache-Control: no-store`. HTML, в котором есть фаза розыгрыша, `entriesCloseAt` или карточка `hs-card-offer--giveaway`, в кеш не класть — даже если это главная.
+- Живые чтения (отзыв, заказ по смете, согласия) не должны оставаться в HTTP transfer cache: уникальный query `read`, как `freshRead()`. Публикации акций и розыгрыш в браузере идут через `HttpBackend`, мимо снимка SSR.
 - SSR HTTP timeout 5 с (`ServerTimeoutInterceptor`, только `AppServerModule`). Рендер не должен ждать вечно; данные догрузятся в браузере.
 - На SSR нет пользовательских cookie → всегда анонимный HTML. Не клади персональные данные в серверный рендер «чтобы быстрее».
 - Preload (`NetworkAwarePreloadStrategy`): только `data.preload`, только браузер, только с JWT, не на медленной сети. Рекламному гостю на профиле кабинет в фон не тащить.
@@ -183,11 +198,11 @@ npm run generateMenu      # node ./node/categories/generateCategories.js
 
 Приёмка версии, баг витрины, воронка записи и приветственные купоны — `D:/Project/Onwaves-manage/skills/onwaves-qa/SKILL.md`. В проходе «только проверить» код не правь.
 
-**Прод 22.09.2026**, бандл `main.6b0603617785d781.js`, ответ сервера без JS:
+Контракт первого HTML, который нельзя откатить (проверка 22.09, города потолков с тех пор включают Домодедово):
 
-- `/mary`: title «Mary, Кашира — онлайн-запись | OnWaves», один `h1` «Mary», свой description, каноникал без query, один `ld-json-page`. Дефект 21.09 (общий title OnWaves, ноль `h1`, skeleton в body) на этой выкладке закрыт. Класс `landing-skel` остаётся в CSS, элемента каркаса нет.
-- `/cellings`, в том числе с UTM: потолочный title, один `h1` «Сколько будет стоить ваш натяжной потолок?», в body «Рассчитать стоимость» и города Ступино, Кашира, Озёры, Коломна. Каноникал без query.
-- Купоны: пилот `welcome-pilot-2026-09` включён для этих двух профилей до 30.11.2026. Окно гостя — один раз в сутки на все карточки; после «Не сейчас» блок условий у услуг остаётся; соседний профиль в те же сутки окно не открывает. В первом HTML окна и текста скидки нет. Картинка баннера обещает «от 300 ₽ при записи от 2 000 ₽», список под ней — 200 / 300 / 500 ₽. Подтверждение записи и кабинет «Мой купон» 22.09 не проходились.
+- Обычный профиль, например `/mary`: свой title с именем и городом, один `h1` — имя, свой description, каноникал без query, один `ld-json-page`. Класс `landing-skel` остаётся в CSS, элемента каркаса нет.
+- `/cellings`, в том числе с UTM: потолочный title, один `h1` «Сколько будет стоить ваш натяжной потолок?», в body «Рассчитать стоимость» и города Кашира, Ступино, Озёры, Коломна, Домодедово. Запасной title оболочки: «Натяжные потолки — Кашира, Ступино, Озёры, Коломна и Домодедово — OnWaves». Каноникал без query. Пустой фолбэк узнаётся по дефолтному title `index.html` («салоны красоты») — такой HTML в кеш не класть.
+- Купоны и акции витрины не хардкодить. Суммы, пороги и срок приходят в `GET promotions/publications` и в полях welcome-кампании. Текст — `welcomeOfferLine`, срок — `welcomeDeadlineText` (календарь Москвы, дата конца исключительная). Условия одного мастера не подставлять другому. Окно «Не сейчас» и блок условий у услуг не заменяют серверный текст. Суммы с `/masters` (200 / 300 / 500) — оффер набора, не подпись чужой карточки.
 
 Единая точка тегов: `src/services/seo.service.ts`. На каждой навигации `AppComponent.collectRouteSeo` читает `data` маршрута.
 
@@ -195,8 +210,8 @@ npm run generateMenu      # node ./node/categories/generateCategories.js
 - `dynamicSeo: true` (публичный профиль): AppComponent ставит только canonical + robots; title/OG/JSON-LD ставит компонент **после** ответа API (`page-user-ba`). Иначе общий `update()` затрёт уже правильные теги дефолтом.
 - `update()` обязан перетирать **все** поля, включая откат к дефолту. SPA не перезагружает документ — description карточки иначе утечёт на `/static/help`.
 - Canonical = `environment.siteUrl` + путь, **без query** (utm, `?action=register`).
-- JSON-LD: один `<script id="ld-json-page">`. Профиль — `schema.org/LocalBusiness`. На уходе со страницы сбрасывать.
-- Индексируем мало URL: главная, лендинги, форма поиска, статика, **карточки по slug**, `/catalog`. Кабинеты, выдача поиска, шаги записи — `noindex` + `Disallow` в `src/robots.txt`.
+- JSON-LD: один `<script id="ld-json-page">`. Профиль — `schema.org/LocalBusiness`. Главная — один граф Organization + WebSite, без SearchAction (`home-jsonld.ts`): выдача поиска закрыта. На уходе со страницы сбрасывать.
+- В sitemap из статики только `SITEMAP_ROUTES`: `/`, `/landing`, `/masters`, `/catalog`, `/static/oservice`, `/static/help`, `/help/grafik`. Форма `/search/extsearch` — noindex и в карту не входит. Розыгрыш индексируется точечно (`giveawayIndexable`: есть редакция правил, для входа из VK — ссылка на пост), в статический sitemap его не добавлять пачкой. Кабинеты, выдача поиска, шаги записи, заказы по смете, `/admin` — `noindex` + Disallow.
 - Если URL уже в индексе Яндекса, а нужно выкинуть: сначала снять Disallow, чтобы робот увидел noindex, потом вернуть. Комментарий в `robots.txt`.
 - `Clean-param` лежит в группе `User-agent: *`. Отдельную группу `User-agent: Yandex` не заводить — Яндекс тогда проигнорирует все Disallow выше.
 - Новую публичную страницу: `data.title` + `description`, запись в `SITEMAP_ROUTES` (`server.ts`), не забыть `noindex` если это кабинет.
@@ -207,7 +222,7 @@ npm run generateMenu      # node ./node/categories/generateCategories.js
 - Счётчик Метрики `102514111`, `defer:true`; Top.Mail.Ru (VK Ads) `3792159` — только загрузчик, без авто-`pageView` и без `pid`. Хиты только из `AnalyticsService.trackPage`.
 - Статические страницы: хит шлёт `AppComponent` на `NavigationEnd`.
 - `data.dynamicHit: true`: хит шлёт **компонент** после своего title. Иначе в Метрику уйдёт прошлый `document.title`.
-- Цели: `trackEvent(category, action, …)` → `ym reachGoal` и `_tmr reachGoal` с тем же `action`. Живая цель по записи: `add_record`. Калькулятор на карточке: `calculator_start` (создан новый расчёт, Метрика `637119448`), `calculator_complete` (дошли до сметы), `calculator_max` (после сметы открыл MAX мастера) — те же имена уходят в `GET profiles/get-reference/{id}` (Kafka → бот администратора). **Один раз на расчёт** (`helpers/calculator-events.ts`): повторное открытие панели, F5 и возврат к расчёту событий не дают. Новую цель заводи в Метрике, в кабинете VK Ads **и** в коде; не изобретай gtag.
+- Цели: `trackEvent(category, action, …)` → `ym reachGoal` и `_tmr reachGoal` с тем же `action`. Запись: `add_record` и общее `client_contact` (`trackBooking`). Рядом `click_call` и `click_message` — тоже с `client_contact`. Калькулятор: `calculator_start` (новый расчёт, не само открытие панели; Метрика `637119448`), `calculator_complete`, `calculator_max`, `click_video` — те же имена в `GET profiles/get-reference/{id}`. «Записаться на замер» — отдельная цель `calculator_record`. **Один раз на расчёт** (`helpers/calculator-events.ts`). Розыгрыш: `giveaway_*` через `trackGiveaway`, без телефона, имени и токена; вызов сам цель в кабинете Метрики не создаёт. «Условия акции» — `promo_terms_open`. `?test=1` и визит мастера или администратора — тестовый визит, не боевая когорта. Новую цель заводи в Метрике, в кабинете VK Ads **и** в коде; не изобретай gtag. Стейджинг и localhost молчат (`isAnalyticsHost`).
 - Рекламные метки `/cellings` не смешивать: `potolki_search` — живой поиск `713764394`; `potolki_epk` — остановленная РСЯ `713412394`. Допуск по отказу и `calculator_start` смотреть на новой когорте и отдельно по `potolki_search`, не средним за август и не окном 11–17.09.
 - `/masters`: параллельно Kafka/Telegram через `ProfileService.sendLandingEvent`. Только в браузере. Ошибки глотать (`.subscribe({ error: () => {} })`) — лендинг не должен падать из-за учёта.
 - Не считать стейджинг `ssr.onwaves.online`.
@@ -217,7 +232,10 @@ npm run generateMenu      # node ./node/categories/generateCategories.js
 Цепочка: `/:slug` → `choose-service` → `choose-date` (черновик в sessionStorage `choose-date-selection:…`) → `confirm-record` → `POST records/add-user/{masterId}`.
 
 - Слоты: `schedule.service.ts` → `services/get-free-slot-detailed/{id}` (клиент). Не расходись с `days-in-month` — см. `docs/backend/booking-free-slots-consistency.md`.
-- Форматы работы: `WorkLocationType` Fixed=0, Mobile=1, Online=2. Mobile на записи требует адрес клиента (`IRecordLocation`).
+- Несколько услуг и почасовые часы собирает `booking-service-selection.ts`. На шаге даты виден только приветственный купон. Купон из Telegram не подмешивает другие акции и несёт свои услуги через запись.
+- Форматы работы: `WorkLocationType` Fixed=0, Mobile=1, Online=2. Mobile на записи требует адрес клиента (`IRecordLocation`). Точки приёма — `docs/backend/fixed-points-2026-10-28.md`.
+- График мастера — неделя / день / шаблон. Конец интервала может быть 00:00 следующих суток; это явный конец, не баг. Перерывы — `docs/backend/schedule-break-closed-hours-2026-10-20.md`.
+- В журнале запись может нести снимок акции: `giveaway_prize`, `promo_seat`, `welcome`, `legacy_coupon`, `master_discount`, `review_reward`. Не подменяй вид скидки соседним контуром.
 - Не кешируй HTML/слоты агрессивно. Не показывай «окна», которых API уже не отдаёт.
 
 ### Калькулятор и смета
@@ -238,7 +256,16 @@ npm run generateMenu      # node ./node/categories/generateCategories.js
 - Перенос хоста в `body` и возврат в `ngOnDestroy` (`liftStageToBody` / `restoreStageHome`) держатся на том, что `BrowserAnimationsModule` снимает узлы после `ngOnDestroy`. Без модуля анимаций закрытый плеер остаётся висеть в DOM — не убирай модуль, не проверив закрытие.
 - SSR: публичный `GET by-profile` допустим под общим таймаутом `ServerTimeoutInterceptor`; `quote` на сервере не создаётся; персональный проход в 60-секундный HTML-кеш `server.ts` не попадает.
 - Легаси: `profile-ba/components/cellings-offer/*`, `helpers/cellings-offer.ts` и ветка `isCellingsProfile` — форма под одного мастера. Удаляются после настройки калькулятора на боевом профиле; новые правки туда не вносим. Slug `/cellings` — адрес в объявлениях Директа, его не трогаем.
-- **Допуск `/cellings` при живом расходе** (18.09.2026): контракт первого HTML (title, один `h1`, кнопка, города) на проде уже зелёный — **не** переписывать §6 ТЗ 17.09. Незакрыто: CTA выше сгиба на 390 (`cellingsHero`: тело → обложка при ≤767), CSR-фолбэк с оффером в body, клик калькулятора на проде, отказ < 60% / `calculator_start`. Зелёный `curl` ≠ закрытый допуск. Подробности — плейбук ниже и `D:/Project/Onwaves-manage/docs/cellings-admission-live-spend-2026-09-18.md`.
+- **Допуск `/cellings` при живом расходе** (18.09.2026): контракт первого HTML (title, один `h1`, кнопка, города) не переписывать заново. Города запаса — пять, с Домодедово. Незакрыто с того допуска: CTA выше сгиба на 390 (`cellingsHero`: тело → обложка при ≤767), CSR-фолбэк с оффером в body, клик калькулятора на проде, отказ < 60% / `calculator_start`. Зелёный `curl` ≠ закрытый допуск. Подробности — плейбук ниже и `D:/Project/Onwaves-manage/docs/cellings-admission-live-spend-2026-09-18.md`.
+
+### Акции, розыгрыши, заказы по смете
+
+- Публикации: `PromotionPublicationsService`, `GET promotions/publications`. Плейсменты включают `home_featured`, `home`, карточку мастера, услуги, `coupon_popup`. Сортировка по `priority`. Ошибка чтения гасит объявления и не возвращает снятый легаси-баннер. На главной закреплённый пост розыгрыша уступает `home_featured`.
+- Условия публикации — `termsUrl` и `/static/promotions/:id` (noindex). Условия на профиле — `/:slug/akcii` и `/:slug/usloviya`. Индекс `akcii` включается только когда в коде заполнен организатор (`organizerReady`).
+- Розыгрыш: `GiveawaysService`, страница `giveaways/giveaway-page`. Предпросмотр `/admin/giveaways/preview` и назначение `/admin/giveaways` — noindex; назначение за `ownerOperationsGuard`. Заголовки фаз для кампании Светланы зашиты в `phaseHeadline`; у остальных кампаний свои короткие статусы, не копировать «два приза Светланы» на чужой код.
+- Заказ по смете — не анкета. Клиент: `/calculator-order/:quoteId` (токен только в браузере, `sessionStorage` `ow-order-token:{quoteId}`) и список `/calculator-orders`. Мастер: `/ba-edit/:id/orders`. Цену, купон и подарок считает сервер. `409` и смена подарка — показать актуальные условия, не перезаписывать молча. SSR эти экраны не считает.
+- Выплаты: `/admin/operations`. Доступ не у роли Admin, а у аккаунта с claim владельца. SSR не запрашивает суммы. Контракт — `docs/backend/owner-operations-2026-11-04.md`.
+- Отзыв клиента может содержать фото и видео; медиа заменяют целиком. Купон за отзыв остаётся в кошельке кабинета, даже если отзыв с публичной страницы удалили. Публичный `/:slug/reviews` по-прежнему noindex.
 
 ### Чаты
 
@@ -269,7 +296,7 @@ NgRx-ключи **не переименовывать** (опечатки — ч
 
 ### PWA и пуш
 
-Кастомный `/sw.js`, кэш `onwaves-cache-v4`. Регистрация в проде из `app.component.ts`. Logout **не** unregister SW (подписка переживает выход). VAPID — `environment.publicKey`. Не переключай на `@angular/service-worker` без отдельной задачи.
+Кастомный `/sw.js`, кэш `onwaves-cache-v5`. Регистрация в проде из `app.component.ts`. Logout **не** unregister SW (подписка переживает выход). VAPID — `environment.publicKey`. Не переключай на `@angular/service-worker` без отдельной задачи.
 
 ---
 
@@ -291,8 +318,12 @@ NgRx-ключи **не переименовывать** (опечатки — ч
 | ocpio | старое имя в cookies/package |
 | IViewBussinessProfile | главное view профиля (опечатка в имени — не трогать) |
 | workLocation | стационар / выезд / онлайн |
-| promo / landing (API) | промо-офферы на карточке BA |
+| promo / landing (API) | промо-офферы на карточке BA, не URL `/landing` |
+| publications | витринные акции из `promotions/publications` |
+| giveaway | розыгрыш `/giveaways/:code`; приз в записи — `giveaway_prize` |
+| welcome | приветственный купон; текст и срок с сервера |
 | quote (калькулятор) | проход посетителя по анкете и снапшот сметы |
+| calculator-order | заказ по уже посчитанной смете |
 | смета / breakdown | строки расчёта: позиция, количество, цена, сумма |
 | `/landing`, `/masters` | маркетинговые посадочные платформы |
 | `/cellings` | боевой рекламный slug потолков (Директ); не менять |
@@ -322,6 +353,10 @@ NgRx-ключи **не переименовывать** (опечатки — ч
 | `docs/public-profile-performance-backend.md` | bootstrap публичного профиля / booking |
 | `docs/backend/booking-free-slots-consistency.md` | слоты месяца = get-free-slot |
 | `docs/backend/guest-booking-quick-register.md` | гостевая запись |
+| `docs/backend/owner-operations-2026-11-04.md` | реестр акций и выплат владельца |
+| `docs/backend/schedule-master-week-2026-10-19.md` | неделя графика мастера |
+| `docs/backend/schedule-break-closed-hours-2026-10-20.md` | перерыв и закрытые часы |
+| `docs/backend/fixed-points-2026-10-28.md` | точки приёма |
 | `docs/backend/ba-calendar-client-messengers.md` | telegram/max в расписании |
 | `docs/max-messenger-backend.md` | поле `max` у BA |
 | `docs/work-location-geocode-api.md` | batch geocode |
@@ -356,7 +391,7 @@ NgRx-ключи **не переименовывать** (опечатки — ч
 
 ТЗ Front-кода: `D:/Project/Onwaves-manage/docs/cellings-admission-live-spend-2026-09-18.md`. Контракт `<head>`/`h1`/кнопки **не дублировать** — он в `cellings-first-html-ssr-2026-09-17.md` §5 и §9.
 
-Снимок 18.09: поиск `713764394` **ON**, 2 000 ₽/нед, UTM `potolki_search`; РСЯ `713412394` **SUSPENDED** (`potolki_epk`). Десять `GET` без JS на проде — title потолков, один `h1` «Сколько будет стоить ваш натяжной потолок?», кнопка, четыре города, нет «салоны красоты», нет `div.landing-skel`. Код резолвера/`cellingsHero`/фильтра кеша/`patchCellingsHead` уже на проде.
+Снимок 18.09: поиск `713764394` **ON**, 2 000 ₽/нед, UTM `potolki_search`; РСЯ `713412394` **SUSPENDED** (`potolki_epk`). Контракт без JS: потолочный title, один `h1` «Сколько будет стоить ваш натяжной потолок?», кнопка «Рассчитать стоимость», города Кашира, Ступино, Озёры, Коломна и Домодедово, нет «салоны красоты», нет `div.landing-skel`. Пятый город не выкидывать как расхождение со старым снимком из четырёх. `patchCellingsHead` по-прежнему чинит только `<head>`, не body.
 
 **Следующий код (не этот документный заход):**
 
@@ -378,14 +413,14 @@ NgRx-ключи **не переименовывать** (опечатки — ч
 
 ## 10. Аудит: что сломано / не доделано (не чинить без задачи)
 
-Зафиксировано по коду и прод-витрине (2026-08-25). Это карта мин, не бэклог «сделай всё».
+Карта мин, не бэклог «сделай всё». Состав витрины сверен с кодом 22.11.2026; дыры допуска `/cellings` ниже — снимок 18.09, их статус с тех пор в этом файле не перепроверялся.
 
 **Продукт и маркетинг**
 
-- Воронка Метрики почти пустая: цель записи `add_record`; цели калькулятора заведены 18.09 (`calculator_start` = `637119448`), на срезе 11–17.09 их ещё не было. Нет целей на регистрацию BA, CTA `/landing`, поиск, установку PWA, отказ на слотах.
+- В коде уже есть `add_record`, `client_contact`, `click_call`, `click_message`, цели калькулятора, `promo_terms_open` и `giveaway_*`. Нет отдельных целей на регистрацию BA, CTA `/landing`, поиск, установку PWA и отказ на слотах. `giveaway_*` в кабинете Метрики этим вызовом не создаются.
 - **`/cellings` при живом поиске (18.09):** HTML-контракт 17.09 на проде выполняется; допуск воронки не закрыт (отказ 72–84% в старых окнах, клик расчёта не доказан, дыры 390 и CSR-фолбэка). Не чинить ключами Директа и не открывать РСЯ «на статистику».
 - GA/gtag не используются; реклама завязана на Директ + Метрику + VK Ads (Top.Mail.Ru). UTM с каноникала снимаются — это правильно для SEO, атрибуция в Метрике и пикселе.
-- `/masters` продаёт «ИИ-агенты продвигают», `/landing` — самообслуживание. Разный оффер, разные CTA; не смешивай тексты.
+- `/masters` продаёт страницу, неделю Директа и купон для первых 10. `/landing` — бесплатную саморегистрацию. Публикации акций и розыгрыш — ещё два контура. Тексты между ними не переносить. Не возвращать оффер «первым 50» и «ИИ-агенты продвигают».
 - Чат без живого SignalR: сообщения через HTTP. Не обещай realtime в UI.
 - `oplata` ≠ приём денег платформой.
 
@@ -416,7 +451,8 @@ NgRx-ключи **не переименовывать** (опечатки — ч
 - Поведение совпадает с задачей на UA **и** BA, если затронут общий стейт.
 - Публичные роуты: title/description/canonical/robots проверены, JSON-LD не дублируется.
 - Запись: слоты и confirm не регрессировали; гость и авторизованный путь живы.
-- SSR не обращается к `window` в новом коде; booking-URL не попали в HTML-кеш.
+- SSR не обращается к `window` в новом коде. В HTML-кеш не попали шаги записи, розыгрыш, заказы по смете, условия акций и `/admin`.
+- Текст акции, купона и розыгрыша совпадает с ответом API. Суммы `/masters` не подставляются на карточку мастера.
 - Метрика: нет двойного хита, title актуальный.
 - UI проверен в браузере (не только скриншотом сборки), в том числе узкая ширина.
 - Рекламный slug: `curl` без JS содержит оффер; на 390 CTA выше сгиба. Зелёный HTML не подменяет приёмку отказа и `calculator_start`.

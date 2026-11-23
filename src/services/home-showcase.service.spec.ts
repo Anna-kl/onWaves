@@ -1,6 +1,6 @@
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { HomeMastersLoad, HomeShowcaseService } from './home-showcase.service';
+import { HomeFeedItem, HomeMastersLoad, HomeShowcaseService } from './home-showcase.service';
 
 describe('Главная: список мастеров', () => {
   let service: HomeShowcaseService;
@@ -92,19 +92,56 @@ describe('Главная: список мастеров', () => {
     third.unsubscribe();
   });
 
-  it('оставляет личные ограничения Mary и не запрашивает работы новых мастеров', () => {
+  it('показывает работы нового мастера из API и сохраняет ограничения альбомов Mary', () => {
     const sub = service.getMastersLoad().subscribe(value => load = value);
-    page().flush({ items: [row(1, { link: 'mary' }), row(2)], nextCursor: null });
+    page().flush({ items: [row(1, { link: 'mary' }), row(2, { link: 'new-master' })], nextCursor: null });
     const mary = load.masters[0];
     expect(mary.showPromo).toBeFalse();
     expect(mary.feedAlbums).toEqual(['Депиляция']);
-    service.getFeed(load.masters).subscribe();
+    const newMaster = load.masters[1];
+    expect(newMaster.hasCardDetails).toBeFalse();
+    let items: HomeFeedItem[] = [];
+    service.getFeed(load.masters).subscribe(value => items = value);
     http.expectOne(req => req.url.includes('posts-profile/001')).flush([]);
     http.expectOne(req => req.url.endsWith('/albums/001')).flush([
       { id: 'approved', name: 'Депиляция', countImages: 1 },
-      { id: 'private', name: 'Другой альбом', countImages: 1 },
+      { id: 'excluded', name: 'Другой альбом', countImages: 1 },
     ]);
-    http.expectOne(req => req.url.endsWith('/albums/image/approved')).flush([]);
+    http.expectOne(req => req.url.endsWith('/albums/image/approved')).flush([
+      { id: 'mary-work', url: '/mary.jpg', dateCreated: '2026-11-18T00:00:00Z' },
+    ]);
+    http.expectNone(req => req.url.endsWith('/albums/image/excluded'));
+    http.expectOne(req => req.url.includes('posts-profile/002')).flush([
+      { id: 'blocked-post', title: 'Лазер', dateCreated: '2026-11-22T00:00:00Z' },
+    ]);
+    http.expectOne(req => req.url.endsWith('/albums/002')).flush([
+      { id: 'new-album', name: 'Портфолио', countImages: 1 },
+    ]);
+    http.expectOne(req => req.url.endsWith('/albums/image/new-album')).flush([
+      { id: 'new-work', url: '/new.jpg', dateCreated: '2026-11-21T00:00:00Z' },
+    ]);
+    expect(items.map(item => [item.id, item.master.link])).toEqual([
+      ['new-work', 'new-master'], ['mary-work', 'mary'],
+    ]);
+    sub.unsubscribe();
+  });
+
+  it('перечитывает работы при повторной загрузке для того же состава мастеров', () => {
+    const sub = service.getMastersLoad().subscribe(value => load = value);
+    page().flush({ items: [row(1, { link: 'mary' })], nextCursor: null });
+
+    let items: HomeFeedItem[] = [];
+    service.getFeed(load.masters).subscribe(value => items = value);
+    http.expectOne(req => req.url.includes('posts-profile/001')).flush([]);
+    http.expectOne(req => req.url.endsWith('/albums/001')).flush([]);
+    expect(items).toEqual([]);
+
+    service.getFeed(load.masters).subscribe(value => items = value);
+    http.expectOne(req => req.url.includes('posts-profile/001')).flush([
+      { id: 'new-post', title: 'Новая работа', dateCreated: '2026-11-22T00:00:00Z' },
+    ]);
+    http.expectOne(req => req.url.endsWith('/albums/001')).flush([]);
+    expect(items.map(item => item.id)).toEqual(['new-post']);
     sub.unsubscribe();
   });
 });

@@ -16,4 +16,8 @@ describe('Цена у кнопки выбора даты', () => {
     expect(component.selectionPrice).not.toContain('7 500');
     expect(component.selectionPrice).toContain('2000');
   });
+  it('показывает цену выбранной услуги по прайсу, если предварительный расчёт недоступен', () => {
+    component.onSelectionPrice(null);
+    expect(component.selectionPrice).toBe('8000 ₽');
+  });
 });

@@ -2,7 +2,6 @@ import {RecordStatus} from "../../enums/recordStatus";
 import {subGroup} from "../services/IViewSubGroups";
 import {Comment} from "../../classes/comments/Comment";
 import { INote } from "../records/IViewRecordUser";
-import { IPrice } from "../services/IPrice";
 import { IRecordLocation } from "../../classes/records/recordLocation";
 import { CouponSnapshot } from "../promo/welcome-coupon";
 import { ReviewRewardBookingSnapshot } from '../promo/review-rewards';
@@ -27,7 +26,8 @@ export interface IViewScheduleBA extends INote{
   end: Date|string;
   name: string;
   isBreak: string;
-  price?: IPrice;
+  /** Расчётная стоимость услуг. Null, если в снимке записи не хватает цены. */
+  price?: number | null;
   phone?: string;
   lastChanged?: Date;
   durationRevision?: number;

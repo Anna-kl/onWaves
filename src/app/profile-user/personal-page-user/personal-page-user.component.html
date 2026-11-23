@@ -261,46 +261,41 @@
                 </div>
                     
             </section>
-    <!-- Мой купон: приветственная скидка за первую запись через Onwaves -->
-            <app-giveaway-prizes *ngIf="showPrizes" [proofTick]="phoneProofTick" [clientId]="mainProfileCleint.id" (needPhoneProof)="beginPhoneProof()"></app-giveaway-prizes>
-            <app-review-coupon-wallet id="review-coupons" *ngIf="showPrizes" [profileId]="mainProfileCleint.id"></app-review-coupon-wallet>
-            <app-giveaway-my-entries *ngIf="showPrizes"></app-giveaway-my-entries>
-            <ng-container *ngIf="welcomeMe as wallet">
-            <ng-container *ngFor="let coupon of (wallet.masterOffers?.length ? wallet.masterOffers : [wallet])">
-            <section class="coupon-banner" *ngIf="coupon && coupon.status !== 'none'">
-              <div class="coupon-banner__text">
-                <h3 *ngIf="coupon.campaign?.masterName">{{ coupon.campaign?.masterName }}</h3>
-                <ng-container [ngSwitch]="coupon.status">
-                  <ng-container *ngSwitchCase="'available'">
-                    Приветственный купон доступен
-                  </ng-container>
-                  <ng-container *ngSwitchCase="'reserved'">
-                    Скидка закреплена за вашей записью{{ coupon.discount ? ': ' + formatRub(coupon.discount) : '' }}
-                  </ng-container>
-                  <ng-container *ngSwitchCase="'redeemed'">
-                    Скидка использована{{ coupon.discount ? ': ' + formatRub(coupon.discount) : '' }}
-                  </ng-container>
-                  <ng-container *ngSwitchCase="'expired'">Срок действия скидки истёк</ng-container>
-                  <ng-container *ngSwitchDefault>Скидка сейчас недоступна</ng-container>
-                </ng-container>
-                <p *ngIf="coupon.campaign && !welcomeIsFixed(coupon.campaign)">
-                  <ng-container *ngFor="let tier of welcomeTierList(coupon.campaign); let last = last">{{ tier.text }}{{ last ? '.' : '; ' }}</ng-container>
-                  Одна скидка на первую запись у одного мастера; итоговая сумма показывается при оформлении.
-                </p>
-                <p *ngIf="welcomeIsFixed(coupon.campaign)">{{ welcomeOfferLine(coupon.campaign) }} Итоговая сумма показывается при оформлении.</p>
-                <p *ngIf="coupon.status === 'unavailable' && coupon.reason">{{ welcomeReasonText(coupon.reason) }}</p>
-                <p *ngIf="coupon.status === 'available' && coupon.expiresAt">
-                  Действует до {{ coupon.expiresAt | date: 'd MMMM yyyy' }}.
-                </p>
-                <p *ngIf="coupon.status === 'expired' && coupon.expiresAt">
-                  Действовала до {{ coupon.expiresAt | date: 'd MMMM yyyy' }}.
-                </p>
+            <ng-container *ngIf="showPrizes">
+              <app-giveaway-prizes #benefitAnchor id="prizes" class="benefit-anchor"
+                [proofTick]="phoneProofTick" [clientId]="mainProfileCleint.id" [winningEntries]="winningEntries"
+                (needPhoneProof)="beginPhoneProof()"></app-giveaway-prizes>
+              <app-review-coupon-wallet #benefitAnchor id="review-coupons" class="benefit-anchor"
+                [profileId]="mainProfileCleint.id"></app-review-coupon-wallet>
+              <app-giveaway-my-entries #benefitAnchor id="entries" class="benefit-anchor"
+                [clientView]="true" [proofTick]="phoneProofTick"
+                (winningEntriesChange)="winningEntries = $event"></app-giveaway-my-entries>
+
+              <p *ngIf="welcomeState === 'loading'" role="status">Загружаем приветственные скидки…</p>
+              <div *ngIf="welcomeState === 'failed'" class="coupon-error" role="status">
+                <span>Не удалось загрузить приветственные скидки.</span>
+                <button type="button" class="btn-transparent" (click)="reloadWelcomeCoupons()">Повторить</button>
               </div>
-              <a class="coupon-banner__btn" [routerLink]="coupon.campaign?.masterId ? ['/', coupon.campaign?.masterId, 'choose-service'] : ['/search/extsearch']" *ngIf="coupon.status === 'available'">
-                Выбрать услуги
-              </a>
-            </section>
-            </ng-container>
+              <section class="coupon-banner" *ngFor="let coupon of activeWelcomeCoupons">
+                <div class="coupon-banner__text">
+                  <h3>{{ coupon.campaign?.masterName || 'Приветственная скидка' }}</h3>
+                  <ng-container *ngIf="coupon.status === 'available'; else reservedCoupon">
+                    <p>{{ welcomeOfferLine(coupon.campaign) || formatRub(coupon.discount) }}</p>
+                    <p class="coupon-banner__deadline" *ngIf="welcomeDeadlineText(coupon.expiresAt ?? coupon.campaign?.endsAt) as deadline">
+                      {{ deadline }}
+                    </p>
+                  </ng-container>
+                  <ng-template #reservedCoupon>
+                    <p>Скидка закреплена за вашей записью<strong *ngIf="coupon.discount != null"> · {{ formatRub(coupon.discount) }}</strong></p>
+                  </ng-template>
+                </div>
+                <a class="coupon-banner__btn" *ngIf="coupon.status === 'available'"
+                  [routerLink]="coupon.campaign?.masterId ? ['/', coupon.campaign?.masterId, 'choose-service'] : ['/search/extsearch']">
+                  Выбрать услуги
+                </a>
+                <a class="coupon-banner__btn" *ngIf="coupon.status === 'reserved' && coupon.recordId"
+                  [routerLink]="['/profile-user', mainProfileCleint.id]">Открыть свои записи</a>
+              </section>
             </ng-container>
 
             <!-- Основной контент кабинета -->

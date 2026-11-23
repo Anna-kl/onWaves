@@ -55,7 +55,7 @@ import { IRecordLocation } from '../../../DTO/classes/records/recordLocation';
 import { IWorkLocation } from '../../../DTO/views/IWorkLocation';
 import { GroupService } from 'src/services/groupservice';
 import { toHoursMinutesString } from 'src/helpers/dateUtils/dateUtils';
-import { applyHourlyDuration, isHourly } from 'src/helpers/common/hourly';
+import { isHourly } from 'src/helpers/common/hourly';
 import { catchError, forkJoin, of } from 'rxjs';
 import { quoteDraftComment, readCellingsQuoteDraft } from '../../helpers/cellings-offer';
 import {
@@ -71,6 +71,7 @@ import {
   toCalendarDate
 } from '../../helpers/booking-date';
 import { bookingSelectionKey } from '../../helpers/booking-storage';
+import { bookingHours, bookingServiceIds, loadBookingServices } from '../../helpers/booking-service-selection';
 import { BookingPrice, bookingPrice, bookingPrizeIssue, bookingPrizePrice, couponDiscount } from '../../helpers/booking-price';
 import { BookingSuccessDetails, bookingSuccessDetails } from '../../helpers/booking-success';
 import { ReviewRewardCoupon, ReviewRewardsQuote } from 'src/app/DTO/views/promo/review-rewards';
@@ -81,6 +82,7 @@ interface StoredBookingDraft {
   version: 3;
   profileId: string;
   serviceId: string;
+  serviceIds?: string[];
   date: string;
   time: string;
   timezone: string;
@@ -196,7 +198,6 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   }
   prizeAwardId: string | null = null;
   private prizeVersion = 0;
-  private restoredPrizeServices: subGroup[] = [];
   private prizeRecordId: string | null = null;
   prizeQuote: GiveawayPrizeQuote | null = null;
   prizeBlocked = false;
@@ -773,7 +774,11 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     // Для онлайн/безлимитных услуг dayChoose/dayId легитимно отсутствуют — это НЕ повод
     // восстанавливать черновик и редиректить (иначе онлайн-запись выкидывает на страницу мастера).
     const needsDate = this.chooseServices.some(s => !s.isTimeUnlimited);
-    const missingRequiredState = !this.chooseServices.length || (needsDate && (!this.dayChoose || !this.dayId));
+    const query = this.activatedRoute.snapshot.queryParamMap;
+    const requestedIds = bookingServiceIds(query.get('serviceId'), query.get('services'));
+    const selectionMismatch = requestedIds.length > 0 && (requestedIds.length !== this.chooseServices.length ||
+      requestedIds.some(id => !this.chooseServices.some(service => service.id === id)));
+    const missingRequiredState = !this.chooseServices.length || selectionMismatch || (needsDate && (!this.dayChoose || !this.dayId));
     if (!this.recordId && missingRequiredState) {
       this.restoreBookingDraft();
     }
@@ -791,17 +796,10 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     }
   }
 
-  private restoreServices(profileId: string, firstId: string): Observable<subGroup> {
-    this.restoredPrizeServices = [];
-    const raw = this.activatedRoute.snapshot.queryParamMap.get('services');
-    const ids = (this.activatedRoute.snapshot.queryParamMap.get('award')
-      || this.activatedRoute.snapshot.queryParamMap.get('offerServices')) && raw ? [...new Set(raw.split(','))].slice(0, 20) : [];
-    if (ids.length > 1 && ids.includes(firstId)) {
-      return forkJoin(ids.map(id => this.groupService.getServiceById(profileId, id))).pipe(
-        tap(services => this.restoredPrizeServices = services), map(services => services[0]),
-      );
-    }
-    return this.groupService.getServiceById(profileId, firstId);
+  private restoreServices(profileId: string, firstId: string, legacyDuration?: number): Observable<subGroup[]> {
+    const query = this.activatedRoute.snapshot.queryParamMap;
+    return loadBookingServices(this.groupService, profileId, bookingServiceIds(firstId, query.get('services')),
+      bookingHours(query.get('hours')), legacyDuration);
   }
 
   private restoreBookingDraft(): void {
@@ -828,12 +826,12 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
         if (!profileId || profileId !== draft.profileId) throw new Error('Booking profile mismatch');
         return forkJoin({
           profile: this._profile.getViewProfile(profileId),
-          service: this.restoreServices(profileId, serviceId),
+          services: this.restoreServices(profileId, serviceId, draft.duration),
           places: this._profile.getWorkLocation(profileId).pipe(catchError(() => of(null))),
         });
       }),
-      switchMap(({profile, service, places}) => {
-        if (isHourly(service) && !applyHourlyDuration(service, draft.duration)) {
+      switchMap(({profile, services, places}) => {
+        if (services.some(service => isHourly(service) && (service.duration ?? 0) <= 0)) {
           throw new Error('Hourly duration is missing');
         }
         // Сверяем черновик той же ручкой, что рисует экран выбора времени: у старой не отсекался
@@ -846,21 +844,21 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
         ));
         return this.scheduleService.getFreeSlotDetailed(
           draft.profileId,
-          this.restoredPrizeServices.length > 1 ? this.restoredPrizeServices.reduce((sum, item) => sum + (item.duration ?? 0), 0) : service.duration ?? 0,
+          services.reduce((sum, item) => sum + (item.duration ?? 0), 0),
           draft.dayId,
           requestDay,
           this.activatedRoute.snapshot.queryParamMap.get('point')
         ).pipe(map(response => {
           const isStillAvailable = response.slots.some(slot => toHoursMinutesString(String(slot.start)) === draft.start);
           if (!isStillAvailable) throw new Error('Stored booking slot is no longer available');
-          return {profile, service, places};
+          return {profile, services, places};
         }));
       }),
       finalize(() => this.restoringDraft = false)
     ).subscribe({
-      next: ({profile, service, places}) => {
+      next: ({profile, services, places}) => {
         this.rememberPlaces(places);
-        this.setChooseServices(this.restoredPrizeServices.length > 1 ? this.restoredPrizeServices : [service]);
+        this.setChooseServices(services);
         this.businessProfile = profile;
         this.dayChoose = date;
         this.dayId = draft.dayId;
@@ -884,8 +882,12 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       const date = draft?.date && draft?.time
         ? fromCalendarDateTime(draft.date, draft.time)
         : null;
+      const query = this.activatedRoute.snapshot.queryParamMap;
+      const serviceIds = bookingServiceIds(serviceId, query.get('services'));
+      const sameServices = (draft?.serviceIds ?? [draft?.serviceId]).join(',') === serviceIds.join(',')
+        || (!draft?.serviceIds && !!query.get('award'));
       const valid = draft?.version === 3 && draft.serviceId === serviceId && !!draft.profileId &&
-        (draft.pointId ?? null) === this.activatedRoute.snapshot.queryParamMap.get('point') &&
+        sameServices && (draft.pointId ?? null) === query.get('point') &&
         draft.time === draft.start && draft.timezone === BOOKING_TIMEZONE &&
         !!draft.dayId && /^\d{2}:\d{2}$/.test(draft.start) && !!date &&
         date.getTime() >= Date.now() - 60_000;
@@ -898,7 +900,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   private clearStoredDraft(draft?: StoredBookingDraft | null): void {
     if (typeof sessionStorage === 'undefined') return;
     sessionStorage.removeItem('booking-draft');
-    if (draft) sessionStorage.removeItem(bookingSelectionKey(draft.profileId, draft.serviceId, draft.pointId));
+    if (draft) sessionStorage.removeItem(bookingSelectionKey(draft.profileId, draft.serviceId, draft.pointId, draft.serviceIds));
   }
 
   private setChooseServices(services: subGroup[] | null | undefined): void {
@@ -923,19 +925,19 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
         if (!profileId) throw new Error('Profile was not found');
         return forkJoin({
           profile: this._profile.getViewProfile(profileId),
-          service: this.restoreServices(profileId, serviceId),
+          services: this.restoreServices(profileId, serviceId),
           places: this._profile.getWorkLocation(profileId).pipe(catchError(() => of(null))),
-        }).pipe(map(({profile, service, places}) => ({profile, service, profileId, places})));
+        }).pipe(map(({profile, services, places}) => ({profile, services, profileId, places})));
       }),
       finalize(() => this.restoringDraft = false)
     ).subscribe({
-      next: ({profile, service, profileId, places}) => {
+      next: ({profile, services, profileId, places}) => {
         this.rememberPlaces(places);
-        if (!service.isTimeUnlimited) {
+        if (!services.every(service => service.isTimeUnlimited)) {
           this.redirectAfterRestoreFailure(serviceId);
           return;
         }
-        this.setChooseServices(this.restoredPrizeServices.length > 1 ? this.restoredPrizeServices : [service]);
+        this.setChooseServices(services);
         this.businessProfile = profile;
         this._profileData.transferId(profileId);
         this._profileData.transferProfileBA(profile);
@@ -1148,15 +1150,9 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     });
     const point = this.activatedRoute.snapshot.queryParamMap.get('point');
     if (point) next['point'] = point;
-    const campaign = this.activatedRoute.snapshot.queryParamMap.get('promoCampaign');
-    if (campaign) next['promoCampaign'] = campaign;
-    const award = this.activatedRoute.snapshot.queryParamMap.get('award');
-    const offer = this.activatedRoute.snapshot.queryParamMap.get('offerServices');
-    if (offer) next['offerServices'] = offer;
-    if (award) next['award'] = award;
-    if (award || offer) {
-      const services = this.activatedRoute.snapshot.queryParamMap.get('services');
-      if (services) next['services'] = services;
+    for (const key of ['promoCampaign', 'award', 'services', 'hours', 'offerServices']) {
+      const value = this.activatedRoute.snapshot.queryParamMap.get(key);
+      if (value) next[key] = value;
     }
     return next;
   }

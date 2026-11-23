@@ -55,12 +55,18 @@ export class PromotionPublicationsComponent {
   }
   status(p:PromotionPublication):string {
     const seats=p.facts.seats;
+    if(p.facts.giveaway?.phase==='scheduled')return 'Скоро начнётся';
+    if(p.facts.giveaway?.phase==='active')return 'Приём заявок открыт';
     if(p.status==='open'&&!p.canBook)return 'На этой странице запись недоступна';
     if(p.status==='policy_not_started'||p.status==='campaign_not_started')return 'Скоро начнётся';
     if(seats?.closedReason==='not_started')return 'Скоро начнётся';
     if(seats&&p.status==='open')return `Осталось ${seats.seatsLeft} из ${seats.seatsLimit} мест`;
     if(p.status==='open')return 'Доступно';
     return p.status==='results_published'?'Итоги опубликованы':p.status==='awaiting_results'?'Приём заявок завершён':'Предложение сейчас недоступно';
+  }
+  homeVkPost(p: PromotionPublication): string | null {
+    const url = p.sourceType === 'giveaway' ? p.facts.giveaway?.vkPostUrl : null;
+    return this.placement === 'home' && url && /^https:\/\/(?:m\.)?vk\.(?:ru|com)\/wall-?\d+_\d+$/.test(url) ? url : null;
   }
   bookQuery(p:PromotionPublication,action?:IPromoAction):Record<string,string> {
     const query:Record<string,string>={};const id=action?.serviceId||p.content.offer.serviceId;

@@ -20,10 +20,41 @@
   </div>
   <small *ngIf="record.reviewRewards as rewards">Купоны за отзывы {{ formatRub(rewards.discountKopecks / 100) }} · к оплате клиентом {{ formatRub(rewards.clientPayableKopecks / 100) }}</small>
 </ng-template>
+<ng-template #recordedPrice let-record>
+  <b *ngIf="formatVisitPrice(record.services) as price; else unknownVisitPrice">
+    <ng-container *ngIf="visitPayment(record)">Стоимость услуг в записи: </ng-container>{{price}}
+  </b>
+  <ng-template #unknownVisitPrice><b>Стоимость не указана</b></ng-template>
+</ng-template>
 <ng-template #reviewAttendance let-record>
   <app-review-attendance *ngIf="opened[record.recordId] && (record.status === RecordStatus.Success ||
     record.status === RecordStatus.Pending || record.status === RecordStatus.InWork)"
     [recordId]="record.recordId" (attendanceSaved)="getListSchedule()"></app-review-attendance>
+</ng-template>
+
+<ng-template #timeModal let-modal>
+  <div class="duration-dialog">
+    <button type="button" class="duration-dialog__close" aria-label="Закрыть"
+            [disabled]="timeSaving" (click)="modal.dismiss()">
+      <span class="closeModal" aria-hidden="true"></span>
+    </button>
+    <h2 id="duration-dialog-title">
+      <label for="newTime">Длительность записи</label>
+    </h2>
+    <div class="duration-dialog__field">
+      <input id="newTime" class="input-line-mini" type="number" min="1" max="1440" step="1"
+             inputmode="numeric" aria-describedby="duration-dialog-unit" ngbAutofocus
+             [disabled]="timeSaving" [(ngModel)]="newTime">
+      <span id="duration-dialog-unit">мин</span>
+    </div>
+    <p class="duration-dialog__error" *ngIf="newTime !== null && !validDurationEdit">Введите целое число от 1 до 1440.</p>
+    <p class="duration-dialog__error" *ngIf="timeError" role="alert">{{ timeError }}</p>
+    <div class="duration-dialog__actions">
+      <button type="button" class="duration-dialog__cancel" [disabled]="timeSaving" (click)="modal.dismiss()">Отменить</button>
+      <button type="button" class="btn-green duration-dialog__save" [disabled]="timeSaving || !validDurationEdit"
+              (click)="saveTime()">{{ timeSaving ? 'Сохраняем…' : 'Сохранить' }}</button>
+    </div>
+  </div>
 </ng-template>
 
 <!-- Мои записи для БА -->
@@ -52,22 +83,6 @@
         <div>Добавить запись</div>
       </div>
     </div>
-
-
-    <ng-template #timeModal>
-      <div class="modal-body">
-        <label for="newTime" class="form-label">Длительность записи, мин</label>
-        <input id="newTime" class="input-line-mini" type="number" min="1" max="1440" step="1"
-               inputmode="numeric" [(ngModel)]="newTime">
-        <p *ngIf="newTime !== null && !validDurationEdit">Введите целое число от 1 до 1440.</p>
-        <p *ngIf="timeError" class="reschedule__error" role="alert">{{timeError}}</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="stl-cancel" [disabled]="timeSaving" (click)="closeModal()">Отменить</button>
-        <button type="button" class="btn-green" [disabled]="timeSaving || !validDurationEdit"
-                (click)="saveTime()">{{timeSaving ? 'Сохраняем…' : 'Сохранить'}}</button>
-      </div>
-    </ng-template>
 
 
     <!-- Добавить запись end -->
@@ -177,7 +192,7 @@
               </div>
               <!-- Стоимость услуги -->
               <div class="txt-uslugi-price cont-horiz">
-                {{getPriceService(serv.price)}} руб. <!--(заглушка!)-->
+                {{formatServicePrice(serv.price)}}
               </div>
             </div>
           </div>
@@ -227,7 +242,7 @@
                   d="M5.08571 8.14062C4.53255 8.14062 4.00204 8.36037 3.61089 8.75152C3.21974 9.14266 3 9.67317 3 10.2263V19.2263C3 19.7795 3.21974 20.31 3.61089 20.7012C4.00204 21.0923 4.53255 21.3121 5.08571 21.3121H17.3C17.8532 21.3121 18.3837 21.0923 18.7748 20.7012C19.166 20.31 19.3857 19.7795 19.3857 19.2263V16.8123H19.8715C20.6684 16.8123 21.3144 16.1663 21.3144 15.3695V13.4409C21.3144 12.644 20.6684 11.998 19.8715 11.998H19.3857V10.2263C19.3857 9.67317 19.166 9.14266 18.7748 8.75152C18.3837 8.36037 17.8532 8.14062 17.3 8.14062H5.08571ZM17.7857 11.998V10.2263C17.7857 10.0975 17.7345 9.97398 17.6435 9.88289C17.5524 9.7918 17.4288 9.74062 17.3 9.74062H5.08571C4.9569 9.74062 4.83335 9.7918 4.74226 9.88289C4.65117 9.97398 4.6 10.0975 4.6 10.2263V19.2263C4.6 19.3552 4.65117 19.4787 4.74226 19.5698C4.83335 19.6609 4.9569 19.7121 5.08571 19.7121H17.3C17.4288 19.7121 17.5524 19.6609 17.6435 19.5698C17.7345 19.4787 17.7857 19.3552 17.7857 19.2263V16.8123H16.6572C15.8603 16.8123 15.2144 16.1663 15.2144 15.3695V13.4409C15.2144 12.644 15.8603 11.998 16.6572 11.998H17.7857ZM18.607 15.2123C18.6 15.2121 18.5928 15.2121 18.5857 15.2121C18.5786 15.2121 18.5715 15.2121 18.5644 15.2123H16.8144V13.598H19.7144V15.2123H18.607Z"
                   fill="#67C4B2" />
               </svg>
-              <b><ng-container *ngIf="visitPayment(sch)">Стоимость услуг в записи: </ng-container>{{getPriceString(sch.services!)}} руб.</b>
+              <ng-container *ngTemplateOutlet="recordedPrice; context: { $implicit: sch }"></ng-container>
             </div>
           </div>
         </div>
@@ -602,7 +617,7 @@
                   </div>
                 </div>
                 <div class="txt-uslugi-price cont-horiz">
-                  {{getPriceService(serv.price)}} руб.
+                  {{formatServicePrice(serv.price)}}
                 </div>
               </div>
               <div class="txt-uslugi-time mobile-time w100 " style="padding:  0px 0px 10px 0px; ">
@@ -644,7 +659,7 @@
                     d="M5.08571 8.14062C4.53255 8.14062 4.00204 8.36037 3.61089 8.75152C3.21974 9.14266 3 9.67317 3 10.2263V19.2263C3 19.7795 3.21974 20.31 3.61089 20.7012C4.00204 21.0923 4.53255 21.3121 5.08571 21.3121H17.3C17.8532 21.3121 18.3837 21.0923 18.7748 20.7012C19.166 20.31 19.3857 19.7795 19.3857 19.2263V16.8123H19.8715C20.6684 16.8123 21.3144 16.1663 21.3144 15.3695V13.4409C21.3144 12.644 20.6684 11.998 19.8715 11.998H19.3857V10.2263C19.3857 9.67317 19.166 9.14266 18.7748 8.75152C18.3837 8.36037 17.8532 8.14062 17.3 8.14062H5.08571ZM17.7857 11.998V10.2263C17.7857 10.0975 17.7345 9.97398 17.6435 9.88289C17.5524 9.7918 17.4288 9.74062 17.3 9.74062H5.08571C4.9569 9.74062 4.83335 9.7918 4.74226 9.88289C4.65117 9.97398 4.6 10.0975 4.6 10.2263V19.2263C4.6 19.3552 4.65117 19.4787 4.74226 19.5698C4.83335 19.6609 4.9569 19.7121 5.08571 19.7121H17.3C17.4288 19.7121 17.5524 19.6609 17.6435 19.5698C17.7345 19.4787 17.7857 19.3552 17.7857 19.2263V16.8123H16.6572C15.8603 16.8123 15.2144 16.1663 15.2144 15.3695V13.4409C15.2144 12.644 15.8603 11.998 16.6572 11.998H17.7857ZM18.607 15.2123C18.6 15.2121 18.5928 15.2121 18.5857 15.2121C18.5786 15.2121 18.5715 15.2121 18.5644 15.2123H16.8144V13.598H19.7144V15.2123H18.607Z"
                     fill="#67C4B2" />
                 </svg>
-                <b><ng-container *ngIf="visitPayment(sch)">Стоимость услуг в записи: </ng-container>{{getPriceString(sch.services!)}} руб.</b>
+                <ng-container *ngTemplateOutlet="recordedPrice; context: { $implicit: sch }"></ng-container>
               </div>
             </div>
           </div>

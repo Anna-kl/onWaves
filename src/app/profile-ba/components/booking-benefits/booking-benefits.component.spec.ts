@@ -7,7 +7,7 @@ import { WelcomeCouponService } from '../../../../services/welcome-coupon.servic
 import { PromoSeatsService } from '../../../../services/promo-seats.service';
 import { GiveawaysService } from '../../../../services/giveaways.service';
 
-describe('Расчёт на выборе услуги и даты', () => {
+describe('Расчёт при выборе услуг', () => {
   for (const scenario of [
     { name: 'Соблазн, 60 %', original: 2200, discount: 1320, payable: 880 },
     { name: 'другой мастер, 20 %', original: 8000, discount: 1600, payable: 6400 },
@@ -36,7 +36,7 @@ describe('Расчёт на выборе услуги и даты', () => {
     });
   }
 
-  it('показывает сбой вместо цены, повтор восстанавливает серверный расчёт', () => {
+  it('скрывает сбой предварительного расчёта и обновляет цену при смене услуги', () => {
     const quote = jasmine.createSpy('quote').and.returnValues(throwError(() => new Error('HTTP 500')),
       of({ originalAmount: 2200, payableAmount: 1900, discountAmount: 300,
         potentialDiscount: 300, couponStatus: 'available', currency: 'RUB' }));
@@ -47,15 +47,19 @@ describe('Расчёт на выборе услуги и даты', () => {
       { provide: Store, useValue: { select: () => of(null) } },
     ] });
     const fixture = TestBed.createComponent(BookingBenefitsComponent);
+    const onPriceChange = jasmine.createSpy('priceChange');
+    fixture.componentInstance.priceChange.subscribe(onPriceChange);
     fixture.componentRef.setInput('masterId', 'master');
     fixture.componentRef.setInput('services', [{ id: 'service', price: { price: 2200 } }]);
     fixture.detectChanges();
     expect(fixture.componentInstance.price).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Не удалось проверить стоимость');
-    const retry = fixture.nativeElement.querySelector('button');
-    expect(retry).not.toBeNull(); retry.click(); fixture.detectChanges();
-    expect(fixture.componentInstance.failed).toBeFalse();
+    expect(onPriceChange).toHaveBeenCalledWith(null);
+    expect(fixture.nativeElement.textContent.trim()).toBe('');
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+
+    fixture.componentRef.setInput('services', [{ id: 'other', price: { price: 2200 } }]);
+    fixture.detectChanges();
+    expect(quote).toHaveBeenCalledWith('master', ['other'], null);
     expect(fixture.componentInstance.price?.payable).toBe(1900);
-    expect(fixture.componentInstance.services[0].id).toBe('service');
   });
 });

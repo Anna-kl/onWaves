@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpBackend, HttpClient } from '@angular/common/http';
-import { Observable, Subject, catchError, distinctUntilChanged, exhaustMap, filter, forkJoin, map, of, shareReplay, startWith, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, distinctUntilChanged, exhaustMap, filter, forkJoin, from, map, mergeMap, of, shareReplay, startWith, switchMap, toArray } from 'rxjs';
 import { environment } from 'src/enviroments/environment';
 import { IViewImage } from 'src/app/DTO/views/images/IViewImage';
 import { IViewPost } from 'src/app/DTO/views/posts/IViewPost';
@@ -30,6 +30,8 @@ export interface HomeMaster {
   name: string;
   /** «Лиана · Центральная, 5» или список городов выезда. */
   subtitle: string;
+  /** Address on its own line when a specialization was set for the home card. */
+  address?: string;
   /** Короткая метка города на плашке карточки. */
   place: string;
   tags: string[];
@@ -63,6 +65,7 @@ interface HomeProfile {
   avatarUrl: string | null;
   group: HomeGroup;
   category: string | null;
+  specialization?: string | null;
   bookingEnabled: boolean;
 }
 
@@ -102,9 +105,12 @@ interface AlbumView {
   countImages: number;
 }
 
+const FEED_PROFILES_IN_FLIGHT = 3;
+const FEED_ALBUMS_IN_FLIGHT = 2;
+
 /**
- * Главная читает публичные карточки с сервера. Цены и медиа редакторской подборки
- * загружаются отдельно в браузере. Экземпляр сервиса живёт на странице главной.
+ * Главная читает публичные карточки с сервера. Цены и лента загружаются
+ * отдельно в браузере. Экземпляр сервиса живёт на странице главной.
  */
 @Injectable({ providedIn: 'root' })
 export class HomeShowcaseService {
@@ -112,8 +118,6 @@ export class HomeShowcaseService {
   private mastersLoad$?: Observable<HomeMastersLoad>;
   private readonly reloadMasters$ = new Subject<void>();
   private readonly prices = new Map<string, Observable<HomePrice | null>>();
-  private feed$?: Observable<HomeFeedItem[]>;
-  private feedMastersKey?: string;
   private readonly perks = new Map<string, { expiresAt: number; load: Observable<HomePerks> }>();
 
   private readonly liveHttp: HttpClient;
@@ -316,27 +320,22 @@ export class HomeShowcaseService {
     };
   }
 
-  /** Лента: посты и работы из портфолио подборки, свежие сверху. */
+  /** Лента публичных мастеров из текущей выдачи API, свежие работы сверху. */
   getFeed(masters: HomeMaster[]): Observable<HomeFeedItem[]> {
-    masters = masters.filter(master => master.hasCardDetails);
-    const mastersKey = masters.map(master => master.id).join(',');
-    if (!this.feed$ || this.feedMastersKey !== mastersKey) {
-      this.feedMastersKey = mastersKey;
-      const perMaster = masters.map(m => forkJoin({
+    return from(masters).pipe(
+      mergeMap(m => forkJoin({
         posts: this.http.get<IViewPost[]>(`${this.api}posts/posts-profile/${m.id}?start=0&slice=20`)
           .pipe(catchError(() => of([] as IViewPost[]))),
         media: this.albumMedia(m),
-      }).pipe(map(({ posts, media }) => [...this.postItems(posts ?? [], m), ...media])));
-
-      this.feed$ = (perMaster.length ? forkJoin(perMaster) : of([] as HomeFeedItem[][])).pipe(
-        map(parts => parts.flat()
-          .filter(item => !HOME_FEED_STOP_WORDS.test(item.text))
-          .sort((a, b) => b.date.getTime() - a.date.getTime())),
+      }).pipe(
+        map(({ posts, media }) => [...this.postItems(posts ?? [], m), ...media]),
         catchError(() => of([] as HomeFeedItem[])),
-        shareReplay({ bufferSize: 1, refCount: false })
-      );
-    }
-    return this.feed$;
+      ), FEED_PROFILES_IN_FLIGHT),
+      toArray(),
+      map(parts => parts.flat()
+        .filter(item => !HOME_FEED_STOP_WORDS.test(item.text))
+        .sort((a, b) => b.date.getTime() - a.date.getTime())),
+    );
   }
 
   private toMaster(p: HomeProfile): HomeMaster {
@@ -344,6 +343,7 @@ export class HomeShowcaseService {
     const link = slug && !/[\/:?#\s]/.test(slug) ? slug : p.id;
     const cfg = HOME_CARD_DETAILS.find(item => item.link.toLowerCase() === slug?.toLowerCase());
     const title = p.name?.trim() || 'Мастер OnWaves';
+    const specialization = p.specialization?.trim();
 
     return {
       id: p.id,
@@ -351,7 +351,8 @@ export class HomeShowcaseService {
       group: p.group,
       title,
       name: title,
-      subtitle: [p.category || cfg?.title, p.address].filter(Boolean).join(' · '),
+      subtitle: specialization || [p.category || cfg?.title, p.address].filter(Boolean).join(' · '),
+      address: specialization ? p.address?.trim() : undefined,
       place: p.city || '',
       tags: cfg?.tags ?? [],
       avatar: p.avatarUrl ? resolveAvatarUrl(p.avatarUrl) : null,
@@ -394,10 +395,11 @@ export class HomeShowcaseService {
     return this.http.get<AlbumView[]>(`${this.api}albums/${m.id}`).pipe(
       map(albums => (albums ?? []).filter(a => a.countImages > 0
         && (!m.feedAlbums || m.feedAlbums.includes(a.name)))),
-      switchMap(albums => albums.length
-        ? forkJoin(albums.map(a => this.http.get<IViewImage[]>(`${this.api}albums/image/${a.id}`)
-          .pipe(catchError(() => of([] as IViewImage[])))))
-        : of([] as IViewImage[][])),
+      switchMap(albums => from(albums).pipe(
+        mergeMap(a => this.http.get<IViewImage[]>(`${this.api}albums/image/${a.id}`)
+          .pipe(catchError(() => of([] as IViewImage[]))), FEED_ALBUMS_IN_FLIGHT),
+        toArray(),
+      )),
       map(groups => groups.flat().map(img => this.imageItem(img, m)).filter((x): x is HomeFeedItem => !!x)),
       catchError(() => of([] as HomeFeedItem[]))
     );

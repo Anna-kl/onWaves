@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { HttpResponse } from '@angular/common/http';
-import { Subject, of } from 'rxjs';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { Subject, of, throwError } from 'rxjs';
 import { VerifiedReviewsService } from 'src/services/verified-reviews.service';
 
 import { ReviewsUserComponent } from './reviews-user.component';
@@ -37,6 +37,32 @@ describe('ReviewsUserComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  for (const amount of [50000, undefined]) {
+    it(`offers only Done after publishing ${amount ? 'with' : 'without'} a coupon`, () => {
+      api.create.and.returnValue(of({
+        id: 'saved', version: 1, rewardAmountKopecks: amount,
+        rewardExpiresAt: amount ? '2027-02-19T07:08:00Z' : undefined,
+      }));
+      component.text = 'Хороший визит';
+      component.save();
+      fixture.detectChanges();
+
+      const dialog: HTMLElement = fixture.nativeElement;
+      expect(dialog.querySelector('h2')?.textContent).toBe('Отзыв опубликован');
+      expect(!!dialog.querySelector('.review-reward')).toBe(!!amount);
+      if (amount) {
+        expect(dialog.querySelector('.review-reward-title')?.textContent).toMatch(/Начислен купон 500\s*₽/);
+        expect(dialog.querySelector('.review-reward-expiry')?.textContent).toMatch(/10:08\s+МСК/);
+      }
+      const actions = dialog.querySelectorAll<HTMLButtonElement>('button, a');
+      expect(actions.length).toBe(1);
+      expect(actions[0].textContent?.trim()).toBe('Готово');
+      expect(document.activeElement).toBe(actions[0]);
+      actions[0].click();
+      expect(TestBed.inject(NgbActiveModal).close).toHaveBeenCalledOnceWith(true);
+    });
+  }
   it('shows both selectors only without media or after Change, without opening a picker or losing content', () => {
     expect(component.mediaChooserVisible).toBeTrue();
     const old = original(); component.attachments = [old]; fixture.detectChanges();
@@ -75,6 +101,30 @@ describe('ReviewsUserComponent', () => {
     const old = original('video'); component.attachments = [old]; component.replaceFile(input('new.mp4'), old);
     upload.next(new HttpResponse({ body: { id: 'new-ticket', kind: 'video', status: 'rejected', reason: 'invalid_video' } }));
     expect(component.attachments[0]).toBe(old); expect(old.error).toContain('Прежний файл'); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:replacement');
+  });
+  it('replaces a ready video from an earlier draft through Change', () => {
+    api.initiateUpload.and.returnValues(
+      throwError(() => new HttpErrorResponse({ status: 409, error: {
+        reason: 'media_limit', replaceableDraftId: 'previous-draft',
+      } })),
+      of({ id: 'new-ticket', kind: 'video', status: 'uploading' }),
+    );
+    component.text = 'Хороший визит';
+    component.chooseFiles(input('video.mp4'), 'video');
+    const failed = component.attachments[0];
+    expect(failed.error).toContain('В черновике уже есть видео');
+    expect(component.canSave).toBeFalse();
+
+    component.editAttachment(failed);
+    component.chooseFiles(input('video.mp4'), 'video');
+    expect(api.initiateUpload).toHaveBeenCalledWith('visit', 'video', 'previous-draft');
+    expect(api.removeDraft).not.toHaveBeenCalled();
+
+    upload.next(new HttpResponse({ body: { id: 'new-ticket', kind: 'video', status: 'ready' } }));
+    expect(api.removeDraft).toHaveBeenCalledOnceWith('previous-draft');
+    expect(component.attachments[0].media?.id).toBe('new-ticket');
+    expect(component.text).toBe('Хороший визит');
+    expect(component.canSave).toBeTrue();
   });
   it('replaces an existing review video without deleting it before save', () => {
     component.eligibility.existingReviewId = 'review'; component.ngOnInit(); const old = component.attachments[0];

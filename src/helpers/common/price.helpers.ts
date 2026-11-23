@@ -136,6 +136,24 @@ export function getPriceService(price: IPrice){
     }    
 }
 
+function recordedPriceAmount(price: IPrice | null | undefined): string | number | null {
+  const amount = price ? getPriceService(price) : null;
+  return amount === '' ? null : amount ?? null;
+}
+
+export function formatRecordedServicePrice(price: IPrice | null | undefined): string {
+  const amount = recordedPriceAmount(price);
+  return amount === null ? 'Цена не указана' : `${amount} руб.`;
+}
+
+export function formatRecordedVisitPrice(services: subGroup[] | null | undefined, sale?: number): string | null {
+  if (!services?.length || services.some(({ price }) =>
+    recordedPriceAmount(price) === null || (price?.isRange && price.startRange == null))) {
+    return null;
+  }
+  return `${getPriceString(services, sale)} руб.`;
+}
+
 export function getNameCurrency(type: CurrencyType){
   switch(type){
     case CurrencyType.RUB: {
@@ -187,4 +205,3 @@ export function formatPriceAmount(price?: IPrice | null, symbol = '₽'): string
   const val = formatAmount(price.price);
   return val ? `${val} ${symbol}` : '';
 }
-  

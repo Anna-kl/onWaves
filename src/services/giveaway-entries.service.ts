@@ -34,6 +34,7 @@ export interface GiveawayEntry {
   phase: string;
   alreadyRegistered: boolean;
   result: 'participating' | 'won' | 'not_won';
+  publicPageAvailable?: boolean;
 }
 
 export interface GiveawayEntryPage {

@@ -9,6 +9,7 @@ import { ScheduleService } from '../../../../services/schedule.service';
 import { RecordService } from '../../../../services/record.service';
 import { ToastService } from '../../../../services/toast.service';
 import { MessageNotificationService } from '../../../../services/notification.service';
+import { RecordStatus } from '../../../DTO/enums/recordStatus';
 import { IViewScheduleBA } from '../../../DTO/views/schedule/IViewScheduleBA';
 import { NotesService } from '../notes-events.service';
 import { BANotesComponent } from './ba-notes.component';
@@ -84,6 +85,28 @@ describe('Booking journal loading', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
     expect(api.getProfileScheduleBA.calls.count()).toBe(1);
+  });
+
+  it('renders unknown prices for active and cancelled visits without confusing them with zero', () => {
+    const legacy = {
+      ...free, recordId: 'active-legacy', name: 'Тестовый визит', isBreak: false,
+      status: RecordStatus.Confirm, duration: 30, price: null,
+      services: [{ name: 'Без цены', price: null }, { name: 'Бесплатно', price: { isRange: false, price: 0 } }],
+    } as unknown as IViewScheduleBA;
+    const cancelled = { ...legacy, recordId: 'cancelled-legacy', status: RecordStatus.Canceled };
+    api.getProfileScheduleCanceledBA.and.returnValue(of([cancelled]));
+    first.next([legacy]);
+    void fixture.componentInstance.getListScheduleCanceled();
+    fixture.detectChanges();
+
+    const journal: HTMLElement = fixture.nativeElement;
+    const rows = Array.from(journal.querySelectorAll('.accordion_tab'));
+    expect(rows.length).toBe(2);
+    for (const row of rows) {
+      expect(row.textContent).toContain('Стоимость не указана');
+      const prices = Array.from(row.querySelectorAll('.txt-uslugi-price'), price => price.textContent?.trim());
+      expect(prices).toEqual(['Цена не указана', '0 руб.']);
+    }
   });
 
   it('ignores the previous day response after another date is selected', () => {

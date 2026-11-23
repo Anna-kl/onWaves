@@ -14,7 +14,12 @@
     <div class="slots__titles">
       <h4 class="slots__title">Выберите время</h4>
       <span class="slots__subtitle">
-        {{ day?.date | date:'EEEE, d MMMM' }}<ng-container *ngIf="durationLabel"> · услуга {{ durationLabel }}</ng-container>
+        {{ day?.date | date:'EEEE, d MMMM' }}<ng-container *ngIf="durationLabel"> ·
+          <ng-container *ngIf="serviceCount > 1; else singleService">
+            {{ serviceCount | i18nPlural: { one: '# услуга', few: '# услуги', other: '# услуг' } }} · {{ durationLabel }}
+          </ng-container>
+          <ng-template #singleService>услуга {{ durationLabel }}</ng-template>
+        </ng-container>
       </span>
     </div>
     <span class="slots__count" *ngIf="status === 'ready'">{{ slotsCountLabel }}</span>

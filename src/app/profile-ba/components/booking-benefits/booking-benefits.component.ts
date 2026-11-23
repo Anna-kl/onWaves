@@ -11,13 +11,12 @@ import { GiveawaysService } from '../../../../services/giveaways.service';
 import { BookingPrice, bookingPrice, bookingPrizeIssue, bookingPrizePrice } from '../../helpers/booking-price';
 import { BookingPriceComponent } from '../booking-price/booking-price.component';
 
-/** Предварительная стоимость на выборе услуг и даты; финальный шаг перепроверяет её. */
+/** Предварительная стоимость при выборе услуг. Итог проверяется при подтверждении записи. */
 @Component({
   selector: 'app-booking-benefits', standalone: true, imports: [BookingPriceComponent, NgIf],
   template: `
     <app-booking-price [price]="price"></app-booking-price>
     <p *ngIf="notice" role="status">{{ notice }}</p>
-    <button *ngIf="failed" type="button" class="btn-transparent" (click)="ngOnChanges()">Проверить стоимость ещё раз</button>
   `,
 })
 export class BookingBenefitsComponent implements OnChanges {
@@ -30,7 +29,6 @@ export class BookingBenefitsComponent implements OnChanges {
   @Output() priceChange = new EventEmitter<BookingPrice | null>();
   price: BookingPrice | null = null;
   notice: string | null = null;
-  failed = false;
   private request?: Subscription;
 
   constructor(
@@ -42,7 +40,6 @@ export class BookingBenefitsComponent implements OnChanges {
     this.request?.unsubscribe();
     this.price = null;
     this.notice = null;
-    this.failed = false;
     this.priceChange.emit(null);
     const ids = this.services.map(s => s.id).filter((id): id is string => !!id);
     if (!isPlatformBrowser(this.platform) || !this.masterId || !ids.length) return;
@@ -54,7 +51,6 @@ export class BookingBenefitsComponent implements OnChanges {
       tap(() => {
         this.price = null;
         this.notice = null;
-        this.failed = false;
         this.priceChange.emit(null);
       }),
       switchMap(clientId => (couponOnly ? of(null) : awardId ? of(awardId) : this.giveaways.findBookingPrize(masterId, ids, clientId)).pipe(
@@ -67,11 +63,7 @@ export class BookingBenefitsComponent implements OnChanges {
             welcome: this.welcome.quote(masterId, ids, clientId),
             promo: couponOnly ? of(null) : this.promos.quoteForBooking(masterId, ids, clientId, dayId),
           }).pipe(map(({ welcome, promo }) => bookingPrice(services, welcome, promo, true, slug)))),
-        catchError(() => {
-          this.failed = true;
-          this.notice = 'Не удалось проверить стоимость записи и скидки. Попробуйте ещё раз.';
-          return of(null);
-        }),
+        catchError(() => of(null)),
       )),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(price => {

@@ -2150,6 +2150,12 @@ app-modal-calendar{
 		padding: 20px;
 	}
 }
+.modal-content:has(> app-reviews-user > .review-success) {
+  width: min(440px, calc(100% - 24px));
+  border: 0;
+  border-radius: 20px;
+  box-shadow: 0 16px 48px rgba(4, 60, 72, .18);
+}
 .box-register-ua{ 
     max-width: 540px;
     min-width: 320px; 

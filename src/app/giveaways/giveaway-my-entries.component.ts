@@ -1,9 +1,9 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, Inject, OnInit, PLATFORM_ID } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Inject, Input, OnChanges, OnInit, Output, PLATFORM_ID, SimpleChanges } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { EMPTY, catchError, filter, fromEvent, merge, of, startWith, switchMap, timeout } from 'rxjs';
+import { EMPTY, Subject, catchError, filter, fromEvent, merge, of, startWith, switchMap, timeout } from 'rxjs';
 import { LoginService } from '../auth/login.service';
 import { formatMsk } from '../../helpers/giveaway';
 import { GiveawayEntriesService, GiveawayEntry } from '../../services/giveaway-entries.service';
@@ -13,17 +13,18 @@ import { GiveawayEntriesService, GiveawayEntry } from '../../services/giveaway-e
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-    <section id="entries" class="entries ym-hide-content" aria-labelledby="entries-title">
+    <section *ngIf="!clientView || rows === null || error || rows.length"
+      [attr.id]="clientView ? null : 'entries'" class="entries ym-hide-content" aria-labelledby="entries-title">
       <h2 id="entries-title">Мои участия</h2>
-      <p *ngIf="rows === null && !error">Загружаем участия…</p>
+      <p *ngIf="rows === null && !error" role="status" data-loading>Загружаем участия…</p>
       <p *ngIf="error" role="alert">{{ error }} <button type="button" (click)="refresh()">Повторить</button></p>
-      <p *ngIf="rows?.length === 0 && !error">У вас пока нет заявок на розыгрыши.</p>
+      <p *ngIf="!clientView && rows?.length === 0 && !error">У вас пока нет заявок на розыгрыши.</p>
       <article *ngFor="let row of rows">
         <h3>{{ row.title }} · №{{ row.number }}</h3>
-        <p *ngIf="row.city">{{ row.city }}</p>
-        <p>Подано {{ date(row.createdAt) }} · {{ label(row) }}</p>
+        <p *ngIf="!clientView && row.city">{{ row.city }}</p>
+        <p><ng-container *ngIf="!clientView">Подано {{ date(row.createdAt) }} · </ng-container>{{ label(row) }}</p>
         <p *ngIf="row.result === 'participating' && row.resultsPlannedAt">Итоги {{ date(row.resultsPlannedAt, false) }}</p>
-        <a [routerLink]="['/giveaways', row.campaignCode]">{{ row.result === 'participating' ? 'Условия розыгрыша' : 'Посмотреть итоги' }}</a>
+        <a *ngIf="row.publicPageAvailable !== false" [routerLink]="['/giveaways', row.campaignCode]">{{ row.result === 'participating' ? 'Условия розыгрыша' : 'Посмотреть итоги' }}</a>
       </article>
     </section>
   `,
@@ -35,30 +36,56 @@ import { GiveawayEntriesService, GiveawayEntry } from '../../services/giveaway-e
     button { background: none; border: 0; font: inherit; }
   `],
 })
-export class GiveawayMyEntriesComponent implements OnInit {
+export class GiveawayMyEntriesComponent implements OnInit, OnChanges {
+  @Input() clientView = false;
+  @Input() proofTick = 0;
+  @Output() winningEntriesChange = new EventEmitter<GiveawayEntry[]>();
   rows: GiveawayEntry[] | null = null;
   error = '';
   readonly date = formatMsk;
   private readonly browser: boolean;
+  private readonly refreshRequests = new Subject<void>();
 
   constructor(private api: GiveawayEntriesService, private login: LoginService, private destroy: DestroyRef,
     @Inject(PLATFORM_ID) platform: object) { this.browser = isPlatformBrowser(platform); }
 
   ngOnInit(): void {
     if (!this.browser) return;
-    this.login.session.ended$.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => { this.rows = []; this.error = ''; });
-    merge(fromEvent(window, 'focus'), fromEvent(document, 'visibilitychange')).pipe(
+    this.login.session.ended$.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
+      this.error = '';
+      this.setRows([]);
+    });
+    const visibility = merge(fromEvent(window, 'focus'), fromEvent(document, 'visibilitychange')).pipe(
       startWith(null), filter(() => document.visibilityState !== 'hidden'),
+    );
+    merge(visibility, this.refreshRequests).pipe(
       switchMap(() => this.load()), takeUntilDestroyed(this.destroy),
-    ).subscribe(rows => this.rows = rows);
+    ).subscribe(rows => this.setRows(rows));
   }
 
-  refresh(): void { this.load().pipe(takeUntilDestroyed(this.destroy)).subscribe(rows => this.rows = rows); }
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['proofTick'] && !changes['proofTick'].firstChange) this.refresh();
+  }
+
+  refresh(): void {
+    if (this.error) this.rows = null;
+    this.refreshRequests.next();
+  }
 
   label(row: GiveawayEntry): string {
     if (row.result === 'won') return 'Вы выиграли. Приз в «Моих выигрышах»';
     if (row.result === 'not_won') return 'В этот раз номер не выиграл';
     return row.phase === 'active' ? 'Вы участвуете' : 'Приём завершён, ждём итоги';
+  }
+
+  private setRows(rows: GiveawayEntry[]): void {
+    if (!this.clientView) {
+      this.rows = rows;
+      return;
+    }
+    this.rows = rows.filter(row => row.result === 'participating' &&
+      (row.phase === 'active' || row.phase === 'awaiting_results'));
+    this.winningEntriesChange.emit(rows.filter(row => row.result === 'won' && row.phase !== 'canceled'));
   }
 
   private load() {

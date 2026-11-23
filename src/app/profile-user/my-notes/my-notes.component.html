@@ -75,7 +75,7 @@
                 </div>
               </div>
               <div class="txt-uslugi-price">
-                {{getPriceService(service.price)}} руб.
+                {{formatServicePrice(service.price)}}
               </div>
             </div>
           </div>
@@ -129,7 +129,7 @@
                 </div>
               </div>
               </ng-template>
-              <ng-template #plainPrice><b>{{getPriceString(record.services, sale)}} руб.</b></ng-template>
+              <ng-template #plainPrice><b>{{formatVisitPrice(record.services, sale) ?? 'Стоимость не указана'}}</b></ng-template>
               </ng-template>
             </div>
           </div>

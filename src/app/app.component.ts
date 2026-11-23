@@ -426,8 +426,10 @@ export class AppComponent implements OnInit, AfterViewInit  {
       this.videoCoordinator.install();
 
       if (environment.production && getDeviceCompat().supportsServiceWorker) {
-        navigator.serviceWorker.register('/sw.js').then(reg => {
-          setInterval(() => reg.update(), 60 * 60 * 1000);
+        this.ngZone.runOutsideAngular(() => {
+          navigator.serviceWorker.register('/sw.js').then(reg => {
+            setInterval(() => reg.update(), 60 * 60 * 1000);
+          });
         });
       } else {
         if ('serviceWorker' in navigator) {

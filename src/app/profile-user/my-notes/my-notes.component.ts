@@ -17,7 +17,7 @@ import {PaymentMethodType} from "../../DTO/enums/paymentMethodType";
 import {Observable, catchError, forkJoin, map, of, switchMap, tap} from "rxjs";
 import {stringToTime} from "../../../helpers/dateUtils/dateUtils";
 
-import { getPriceService, getPriceString } from 'src/helpers/common/price.helpers';
+import { formatRecordedServicePrice, formatRecordedVisitPrice } from 'src/helpers/common/price.helpers';
 import { formatAmount, formatRub } from 'src/helpers/common/welcome-coupon';
 import { getColorLine, getStatusDone } from 'src/helpers/constant/notes';
 import { ReviewEligibility } from 'src/app/DTO/views/rating/verified-review';
@@ -114,7 +114,6 @@ export class MyNotesComponent implements OnInit {
       centered: true, scrollable: true, backdrop: 'static', keyboard: false, ariaLabelledBy: 'review-dialog-title',
     });
     modalRef.componentInstance.recordId = record.id;
-    modalRef.componentInstance.clientId = this.id;
     modalRef.componentInstance.eligibility = eligibility;
     modalRef.componentInstance.name = eligibility.masterName || record.businessProfile.name;
     modalRef.componentInstance.services = eligibility.services ?? record.services.map(service => service.name);
@@ -169,10 +168,10 @@ export class MyNotesComponent implements OnInit {
   protected readonly getHours = getHours;
   protected readonly getMinutes = getMinutes;
   protected readonly getAddressProfile = getAddressProfile;
-  protected readonly getPriceString = getPriceString;
   protected readonly formatRub = formatRub;
   protected readonly formatAmount = formatAmount;
-  protected readonly getPriceService = getPriceService;
+  protected readonly formatServicePrice = formatRecordedServicePrice;
+  protected readonly formatVisitPrice = formatRecordedVisitPrice;
 
   checkPhone(businessProfile: IViewBusinessProfile) {
     return businessProfile.phone && businessProfile.phone.length > 0;

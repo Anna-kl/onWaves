@@ -1,4 +1,4 @@
-import { PromotionPublicationsService, PublicationBatch } from '../../services/promotion-publications.service';
+import { HomeCardOffer, INCLUDE_HOME_CARD_OFFERS, PromotionPublicationsService, PublicationBatch } from '../../services/promotion-publications.service';
 import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, Inject, NgZone, OnInit, Optional, PLATFORM_ID, QueryList, ViewChild, ViewChildren } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -41,7 +41,10 @@ const FEED_PAGE = 6;
   selector: 'app-menu',
   templateUrl: './main-page.component.html',
   styleUrls: ['./main-page.component.scss'],
-  providers: [ProfileService, BackendService, DictionaryService, HomeShowcaseService]
+  providers: [
+    ProfileService, BackendService, DictionaryService, HomeShowcaseService, PromotionPublicationsService,
+    { provide: INCLUDE_HOME_CARD_OFFERS, useValue: true },
+  ]
 })
 export class MainPageComponent implements OnInit, AfterViewInit {
   search = '';
@@ -67,6 +70,7 @@ export class MainPageComponent implements OnInit, AfterViewInit {
   counts$!: Observable<Record<GroupFilter, number>>;
   prices$!: Observable<Record<string, HomePrice | null>>;
   perks$!: Observable<Record<string, HomePerks>>;
+  cardOffers$!: Observable<Record<string, HomeCardOffer[]>>;
   demo$!: Observable<HomeMaster | null>;
 
   feed$!: Observable<HomeFeedItem[] | null>;
@@ -135,6 +139,13 @@ export class MainPageComponent implements OnInit, AfterViewInit {
     // Лента — десятки запросов к альбомам. Грузим, только когда до неё почти долистали,
     // и только в браузере: серверному рендеру и первому экрану они не нужны.
     if (!this.isBrowser || !this.feedAnchor) return;
+    this.feedRequested$.pipe(
+      take(1),
+      switchMap(() => fromEvent(document, 'visibilitychange')),
+      filter(() => document.visibilityState === 'visible'),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => this.showcase.retryMasters());
+
     if (!('IntersectionObserver' in window)) {
       this.feedRequested$.next();
       return;
@@ -197,6 +208,10 @@ export class MainPageComponent implements OnInit, AfterViewInit {
         return result;
       }),shareReplay({bufferSize:1,refCount:true}),
     );
+    this.cardOffers$ = (this.publications?.state$ ?? of<PublicationBatch>({items:[],managedSources:[]})).pipe(
+      map(batch => this.automaticCardOffers(batch)),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    );
 
     this.feed$ = this.feedRequested$.pipe(
       take(1),
@@ -205,6 +220,36 @@ export class MainPageComponent implements OnInit, AfterViewInit {
       startWith(null),
       shareReplay({ bufferSize: 1, refCount: true })
     );
+  }
+
+  private automaticCardOffers(batch: PublicationBatch): Record<string, HomeCardOffer[]> {
+    const result: Record<string, HomeCardOffer[]> = {};
+    if (batch.failed || !batch.homeCardOffers?.length) return result;
+
+    const key = (source: { masterId: string; sourceType: string; sourceId: string }) =>
+      `${source.masterId}:${source.sourceType}:${source.sourceId}`;
+    const placement = 'home_master_card';
+    const explicitCards = new Set(batch.items.filter(p => p.content.placements.includes(placement)).map(key));
+    const managedCards = new Set(batch.managedSources
+      .filter(s => !s.placements || s.placements.includes(placement)).map(key));
+    const managedProfiles = new Set(batch.managedSources.filter(s => s.placements?.includes('profile')).map(key));
+    const profilePublications = new Map(batch.items
+      .filter(p => p.content.schemaVersion === 1 && p.content.placements.includes('profile')).map(p => [key(p), p]));
+
+    for (const offer of batch.homeCardOffers) {
+      const sourceKeys = [key(offer)];
+      if (offer.welcomeCampaignId) {
+        sourceKeys.push(key({ masterId: offer.masterId, sourceType: 'welcome_campaign', sourceId: offer.welcomeCampaignId }));
+      }
+      if (sourceKeys.some(source => explicitCards.has(source) || managedCards.has(source))) continue;
+      const profilePublication = sourceKeys.map(source => profilePublications.get(source)).find(Boolean);
+      if (!profilePublication && sourceKeys.some(source => managedProfiles.has(source))) continue;
+
+      (result[offer.masterId] ??= []).push(profilePublication
+        ? { ...offer, path: profilePublication.termsUrl }
+        : offer);
+    }
+    return result;
   }
 
   retryMasters(): void {

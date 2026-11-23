@@ -81,6 +81,12 @@ function isSsrCacheable(url: string): boolean {
   return ssrPathname(url) !== '/' && !SSR_CACHE_SKIP.some(pattern => pattern.test(url));
 }
 
+function hasGiveawayHtml(html: string): boolean {
+  // Данные розыгрыша могут остаться в TransferState даже без видимого баннера.
+  return html.includes('data-giveaway-phase="') || html.includes('"entriesCloseAt":')
+    || html.includes('"path":"/giveaways/') || /class="[^"]*\bhs-card-offer--giveaway\b/.test(html);
+}
+
 /** Пустой первый HTML /cellings минуту кормил бы бота каталожным title. */
 function ssrTitle(html: string): string {
   return html.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '';
@@ -119,10 +125,6 @@ function ssrH1Text(html: string): string {
  * /cellings — свой контракт оффера; остальные публичные slug — имя в h1.
  */
 function canCacheSsrHtml(url: string, html: string): boolean {
-  // Ссылка участия должна появиться в момент старта и исчезнуть по окончании приёма.
-  if (html.includes('data-giveaway-phase="scheduled"') || html.includes('data-giveaway-phase="active"')) {
-    return false;
-  }
   if (isCellingsSsrPath(url)) {
     if (isCatalogHead(html)) {
       return false;
@@ -650,7 +652,8 @@ export function app(): express.Express {
   server.get('*', (req, res) => {
     const startedAt = Date.now();
     const cacheKey = ssrCacheKey(req.originalUrl);
-    if (ssrPathname(cacheKey) === '/') res.set('Cache-Control', 'no-store');
+    const giveawayPage = /^\/giveaways(?:\/|\?|$)/.test(cacheKey);
+    if (ssrPathname(cacheKey) === '/' || giveawayPage) res.set('Cache-Control', 'no-store');
     const cacheable = isSsrCacheable(cacheKey);
     const cached = cacheable ? readSsrCache(cacheKey) : null;
     if (cached) {
@@ -687,11 +690,16 @@ export function app(): express.Express {
 
           // Кешируем только удачные ответы: иначе один 404 залип бы на минуту
           // и раздавался бы дальше уже с кодом 200 из ветки кеш-хита выше.
-          if (cacheable && status === 200 && canCacheSsrHtml(cacheKey, out)) {
+          const giveawayHtml = hasGiveawayHtml(out);
+          if (giveawayHtml) {
+            res.set('Cache-Control', 'no-store');
+            res.set('X-OnWaves-Giveaway', '1');
+          }
+          if (cacheable && status === 200 && !giveawayHtml && canCacheSsrHtml(cacheKey, out)) {
             writeSsrCache(cacheKey, out);
           }
           res.status(status)
-            .set('X-SSR-Cache', cacheable && status === 200 ? 'MISS' : 'SKIP')
+            .set('X-SSR-Cache', cacheable && status === 200 && !giveawayHtml ? 'MISS' : 'SKIP')
             .set('Server-Timing', `ssr;desc="render";dur=${ms}`)
             .send(out);
           return;

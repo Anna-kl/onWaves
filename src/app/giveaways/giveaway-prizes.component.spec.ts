@@ -1,8 +1,10 @@
-import { DestroyRef } from '@angular/core';
-import { Router } from '@angular/router';
+import { DestroyRef, NgZone } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { GiveawayAward, GiveawayLoad, GiveawayPrizeQuote } from '../DTO/views/giveaway/giveaway';
 import { AnalyticsService } from '../../services/analytics.service';
+import { GiveawayEntry } from '../../services/giveaway-entries.service';
 import { GiveawaysService } from '../../services/giveaways.service';
 import { GiveawayPrizesComponent } from './giveaway-prizes.component';
 import { prizeDeadline } from '../../helpers/giveaway';
@@ -29,7 +31,8 @@ describe('Призы v2: выбор услуг и серверная сумма'
     router = jasmine.createSpyObj('Router', ['navigate']);
     api.prizeQuote.and.returnValue(of(ready(['service'])));
     component = new GiveawayPrizesComponent(api, { trackGiveaway: () => {} } as unknown as AnalyticsService,
-      router, { onDestroy: () => () => {} } as unknown as DestroyRef, 'browser' as unknown as object);
+      router, { onDestroy: () => () => {} } as unknown as DestroyRef,
+      new NgZone({ enableLongStackTrace: false }), 'browser' as unknown as object);
     sessionStorage.removeItem('ow-prize-draft');
   });
 
@@ -95,7 +98,51 @@ describe('Призы v2: выбор услуг и серверная сумма'
     expect(component.items[0].status).toBe('available');
   });
 
+  it('показывает заявку победителя отдельно только до появления права на приз', () => {
+    const entry: GiveawayEntry = {
+      entryId: 'entry', campaignCode: award.campaignCode, number: 16, title: 'Розыгрыш',
+      createdAt: '2026-11-08T14:00:00Z', phase: 'results_published', alreadyRegistered: true, result: 'won',
+    };
+    component.winningEntries = [entry];
+    expect(component.pendingWins).toEqual([]);
+
+    component.load = { kind: 'ready', value: { status: 'ready', items: [] } };
+    expect(component.pendingWins).toEqual([entry]);
+
+    component.load.value!.items = [award];
+    expect(component.pendingWins).toEqual([]);
+    expect(component.winningEntry(award.campaignCode)?.number).toBe(16);
+
+    component.load.value!.items = [{ ...award, status: 'revoked' }];
+    expect(component.items).toEqual([]);
+    expect(component.pendingWins).toEqual([]);
+  });
+
   it('показывает включительное 10 января при исключительной границе API', () => {
     expect(prizeDeadline('2027-01-10T21:00:00Z')).toBe('10 января');
+  });
+
+  it('сохраняет номер и запись на приз после скрытия публичных итогов', async () => {
+    await TestBed.configureTestingModule({
+      imports: [GiveawayPrizesComponent],
+      providers: [provideRouter([]), { provide: GiveawaysService, useValue: api },
+        { provide: AnalyticsService, useValue: { trackGiveaway: () => {} } }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GiveawayPrizesComponent);
+    const entry: GiveawayEntry = {
+      entryId: 'entry', campaignCode: award.campaignCode, number: 16, title: 'Розыгрыш',
+      createdAt: '2026-11-08T14:00:00Z', phase: 'results_published', alreadyRegistered: true, result: 'won',
+      publicPageAvailable: true,
+    };
+    fixture.componentInstance.winningEntries = [entry];
+    fixture.componentInstance.load = { kind: 'ready', value: { status: 'ready', items: [award] } };
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.gw-prize__results')).not.toBeNull();
+
+    entry.publicPageAvailable = false;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.gw-prize__results')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Заявка №16');
+    expect(fixture.nativeElement.textContent).toContain('Выбрать услугу');
   });
 });

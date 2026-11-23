@@ -98,6 +98,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
   mainGroups: Group[] = [];
   @Output() setGroup = new EventEmitter<Group[]>();
   @Input() serviceId?: string|null = null;
+  @Input() preSelectedServiceIds: readonly string[] = [];
 
   expandedIds = signal<Set<string>>(new Set());
   galleryIndex = signal<Record<string, number>>({});
@@ -422,15 +423,16 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
       this.servicesLoadFailed = false;
       this.ifExist = false;
       this.servicesPending = { groups: true, without: true };
-      let idsChoose = this.chooseServices.map(_ => _.id);
+      const preSelected = new Set(this.preSelectedServiceIds);
+      if (this.serviceId) preSelected.add(this.serviceId);
     
       this.serviceWithout$ = this._groupService.getServiceWithout(this.profileId, force, this.isUpdate)
         .pipe(map((items: Service[]) => {
           if (items.length > 0)
               this.ifExist = true;
             items = items.map(_ => {
-              const service = new Service(_.id, _.name, _.gender, _.profileUserId, _.price,
-              _.paymentForType, _.groupServiceId, _.about, _.duration, _.isTimeUnlimited, _.categoryId, !!this.serviceId && this.serviceId === _.id);
+              const service = new Service(_.id, _.name, _.gender, _.profileUserId, { ..._.price },
+              _.paymentForType, _.groupServiceId, _.about, _.duration, _.isTimeUnlimited, _.categoryId, !!_.id && preSelected.has(_.id));
               // Конструктор Service не копирует характер услуги — переносим вручную
               // (устойчиво к регистру ключа: workLocationType / WorkLocationType).
               service.workLocationType = serviceWorkLocationType(_);
@@ -481,22 +483,18 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
                     group: item,
                     subGroups: details.map(x => ({
                       ...x,                                      // распаковываем сервис
-                      isChecked: !!this.serviceId && this.serviceId === x.id,
+                      price: { ...x.price },
+                      isChecked: !!x.id && preSelected.has(x.id),
                       workLocationType: serviceWorkLocationType(x),
                       fixedPointIds: serviceFixedPointIds(x),
                       images: x.images,
                     })),
                   })),
-                   tap(result => {
-                        result.subGroups
-                          .filter(sg => sg.isChecked)
-                          .forEach(sg => {
-                            this.setService(sg);
-        });
-    }),
                   switchMap(result => this.attachServiceImages(result.subGroups).pipe(
                     map(subGroups => ({ ...result, subGroups }))
-                  ))
+                  )),
+                  tap(result => result.subGroups.filter(service => service.isChecked)
+                    .forEach(service => this.setService(service)))
                 )
 );
           // forkJoin ждет завершения всех запросов
@@ -672,7 +670,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
     // любого инпута (reload/isUpdate/canSetService), заново роняя готовый список в
     // состояние загрузки. Перезапрашиваем только когда изменился источник данных.
     // `reload` из списка убран: после мутаций родитель зовёт update() напрямую.
-    const reloadInputs = ['profileId', 'serviceId', 'isUpdate'];
+    const reloadInputs = ['profileId', 'serviceId', 'preSelectedServiceIds', 'isUpdate'];
     if (!changes || reloadInputs.some(key => changes[key])) {
       // Owner views must re-read after a visit to another editor section, too.
       this.update(this.isUpdate);

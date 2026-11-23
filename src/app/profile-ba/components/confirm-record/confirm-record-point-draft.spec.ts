@@ -23,6 +23,13 @@ describe('Черновик подтверждения записи привяз�
     sessionStorage.setItem('booking-draft', JSON.stringify(draft('point-a')));
     expect(component.readBookingDraft('service')?.dayId).toBe('day-a');
   });
+  it('восстанавливает время только для совпадающего набора услуг', () => {
+    component.activatedRoute.snapshot.queryParamMap = convertToParamMap({ point: 'point-a', services: 'service,second' });
+    sessionStorage.setItem('booking-draft', JSON.stringify(draft('point-a')));
+    expect(component.readBookingDraft('service')).toBeNull();
+    sessionStorage.setItem('booking-draft', JSON.stringify({ ...draft('point-a'), serviceIds: ['service', 'second'] }));
+    expect(component.readBookingDraft('service')?.dayId).toBe('day-a');
+  });
   it('старый черновик без точки допустим только для графика без точки', () => {
     sessionStorage.setItem('booking-draft', JSON.stringify(draft()));
     expect(component.readBookingDraft('service')).toBeNull();

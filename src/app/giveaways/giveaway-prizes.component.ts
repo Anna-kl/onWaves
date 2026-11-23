@@ -1,6 +1,6 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
-  Component, DestroyRef, EventEmitter, Inject, Input, OnChanges, OnDestroy, Output, PLATFORM_ID, SimpleChanges,
+  Component, DestroyRef, EventEmitter, Inject, Input, NgZone, OnChanges, OnDestroy, Output, PLATFORM_ID, SimpleChanges,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterModule } from '@angular/router';
@@ -9,6 +9,7 @@ import { GiveawayAward, GiveawayLoad, GiveawayMine, GiveawayPrizeQuote } from '.
 import { prizeDeadline, savePrizeDraft } from '../../helpers/giveaway';
 import { formatRub } from '../../helpers/common/welcome-coupon';
 import { AnalyticsService } from '../../services/analytics.service';
+import { GiveawayEntry } from '../../services/giveaway-entries.service';
 import { GiveawaysService } from '../../services/giveaways.service';
 
 @Component({
@@ -21,6 +22,7 @@ import { GiveawaysService } from '../../services/giveaways.service';
 export class GiveawayPrizesComponent implements OnChanges, OnDestroy {
   @Input() proofTick = 0;
   @Input() clientId?: string | null;
+  @Input() winningEntries: GiveawayEntry[] = [];
   @Output() needPhoneProof = new EventEmitter<void>();
 
   load: GiveawayLoad<GiveawayMine> = { kind: 'loading', value: null };
@@ -37,6 +39,7 @@ export class GiveawayPrizesComponent implements OnChanges, OnDestroy {
     private analytics: AnalyticsService,
     private router: Router,
     private destroyRef: DestroyRef,
+    private zone: NgZone,
     @Inject(PLATFORM_ID) private platformId: object,
   ) {
     this.quoteRequests.pipe(
@@ -60,7 +63,21 @@ export class GiveawayPrizesComponent implements OnChanges, OnDestroy {
   }
 
   get items(): GiveawayAward[] {
-    return this.load.value?.items ?? [];
+    return this.load.value?.items.filter(item => item.status !== 'revoked') ?? [];
+  }
+
+  get pendingWins(): GiveawayEntry[] {
+    if (this.load.kind !== 'ready' && this.load.kind !== 'empty') return [];
+    const awards = this.load.value?.items ?? [];
+    return this.winningEntries.filter(row => !awards.some(item => item.campaignCode === row.campaignCode));
+  }
+
+  winningEntry(campaignCode: string): GiveawayEntry | undefined {
+    return this.winningEntries.find(row => row.campaignCode === campaignCode);
+  }
+
+  isClosed(item: GiveawayAward): boolean {
+    return item.status === 'redeemed' || item.status === 'expired';
   }
 
   when(iso?: string | null): string | null {
@@ -69,12 +86,12 @@ export class GiveawayPrizesComponent implements OnChanges, OnDestroy {
 
   statusText(item: GiveawayAward): string {
     switch (item.status) {
+      case 'assigned': return 'Приз назначен';
       case 'reserved': return 'Есть запись на приз';
       case 'partially_redeemed': return 'Приз частично использован';
       case 'redeemed': return 'Услуга получена';
       case 'expired': return 'Срок использования истёк';
       case 'review_required': return 'Нужно решение организатора';
-      case 'revoked': return 'Назначение отозвано';
       default: return '';
     }
   }
@@ -118,6 +135,7 @@ export class GiveawayPrizesComponent implements OnChanges, OnDestroy {
   }
 
   reload(): void {
+    if (this.load.kind === 'failed') this.load = { kind: 'loading', value: null };
     this.fetch(false);
   }
 
@@ -132,13 +150,15 @@ export class GiveawayPrizesComponent implements OnChanges, OnDestroy {
       switchMap(() => this.read()),
       takeUntilDestroyed(this.destroyRef),
     );
-    this.pollStop = poll.subscribe(load => {
+    this.pollStop = this.zone.runOutsideAngular(() => poll.subscribe(load => {
       if (document.visibilityState === 'hidden' && this.load.kind !== 'loading') {
         return;
       }
-      this.load = load;
-      this.trackCards(load.value?.items ?? []);
-    });
+      this.zone.run(() => {
+        this.load = load;
+        this.trackCards(load.value?.items ?? []);
+      });
+    }));
     document.addEventListener('visibilitychange', this.onVisible);
     this.destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', this.onVisible));
   }

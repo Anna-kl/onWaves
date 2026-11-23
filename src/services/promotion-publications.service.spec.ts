@@ -1,7 +1,7 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { PromotionPublicationsService } from './promotion-publications.service';
+import { HomeCardOffer, PromotionPublicationsService, PublicationBatch } from './promotion-publications.service';
 
 describe('Обновление публикаций API',()=>{
   beforeEach(()=>TestBed.configureTestingModule({imports:[HttpClientTestingModule]}));
@@ -31,5 +31,21 @@ describe('Обновление публикаций API',()=>{
   it('SSR делает один публичный запрос без личной авторизации и таймера',()=>{
     const service=create('server');const sub=service.state$.subscribe();const request=TestBed.inject(HttpTestingController).expectOne(r=>r.url.endsWith('promotions/publications'));
     expect(request.request.headers.has('Authorization')).toBeFalse();request.flush(batch);sub.unsubscribe();
+  });
+  it('читает анонсы карточек только на первой странице общего пакета', () => {
+    const service = new PromotionPublicationsService(TestBed.inject(HttpClient), TestBed.inject(HttpBackend),
+      'server' as unknown as object, document, null, true);
+    const http = TestBed.inject(HttpTestingController);
+    const offer: HomeCardOffer = {
+      masterId: 'master', sourceType: 'giveaway', sourceId: 'contest', title: 'Розыгрыш',
+      badge: 'Розыгрыш', path: '/giveaways/contest',
+    };
+    let result: PublicationBatch | undefined;
+    const sub = service.state$.subscribe(value => result = value);
+    http.expectOne(r => r.url.endsWith('promotions/publications?includeHomeCardOffers=true'))
+      .flush({ ...batch, homeCardOffers: [offer], nextCursor: 'next' });
+    http.expectOne(r => r.url.endsWith('promotions/publications?afterId=next')).flush(batch);
+    expect(result?.homeCardOffers).toEqual([offer]);
+    sub.unsubscribe();
   });
 });

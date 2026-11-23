@@ -1,4 +1,4 @@
-import { AfterViewChecked, Component, ElementRef, HostListener, Inject, Input, OnChanges, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, HostListener, Inject, Input, NgZone, OnChanges, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, takeUntil, catchError, of, finalize, timer } from 'rxjs';
@@ -162,6 +162,7 @@ export class LandingSectionComponent implements OnInit, OnChanges, AfterViewChec
     private route: ActivatedRoute,
     private profileData: ProfileDataService,
     private analytics: AnalyticsService,
+    private readonly zone: NgZone,
     @Inject(PLATFORM_ID) private readonly platformId: object,
     @Inject(DOCUMENT) private readonly document: Document,
   ) {
@@ -181,7 +182,12 @@ export class LandingSectionComponent implements OnInit, OnChanges, AfterViewChec
     this.tryLoad();
     this.tryAutoOpenCalculator();
     if (isPlatformBrowser(this.platformId)) {
-      timer(60_000, 60_000).pipe(takeUntil(this.destroy$)).subscribe(() => this.refreshProfilePromo());
+      // Постоянный опрос не должен удерживать гидрацию в ожидании стабильности.
+      this.zone.runOutsideAngular(() => {
+        timer(60_000, 60_000).pipe(takeUntil(this.destroy$)).subscribe(() => {
+          this.zone.run(() => this.refreshProfilePromo());
+        });
+      });
     }
   }
 

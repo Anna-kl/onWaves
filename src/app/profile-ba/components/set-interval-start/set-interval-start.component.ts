@@ -48,6 +48,7 @@ export class SetIntervalStartComponent implements OnChanges, OnDestroy {
 
   @Input() id: string | null = null;
   @Input() duration = 0;
+  @Input() serviceCount = 1;
   @Input() day: IChooseDayOfCalendar | null = null;
   @Input() start?: string;
   @Input() errorEmpty = false;

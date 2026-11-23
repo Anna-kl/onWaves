@@ -120,7 +120,21 @@
               <h3><a class="hs-card__master-link" [routerLink]="['/', m.link]" [fragment]="(perks$ | async)?.[m.id]?.promo?.fragment">{{ m.title }}</a></h3>
               <p class="hs-card__sub hs-card__city" *ngIf="m.place">{{ m.place }}</p>
               <p class="hs-card__sub" *ngIf="m.subtitle">{{ m.subtitle }}</p>
+              <p class="hs-card__sub" *ngIf="m.address">{{ m.address }}</p>
               <app-promotion-publications [masterId]="m.id" placement="home_master_card"></app-promotion-publications>
+              <ng-container *ngIf="(cardOffers$ | async)?.[m.id] as offers">
+                <ul class="hs-card-offers" aria-label="Акции и розыгрыши">
+                  <li *ngFor="let offer of offers">
+                    <a class="hs-card-offer" [routerLink]="offer.path"
+                       [class.hs-card-offer--giveaway]="offer.sourceType === 'giveaway'"
+                       (click)="$event.stopPropagation()">
+                      <span class="hs-card-offer__badge">{{ offer.badge }}</span>
+                      <span class="hs-card-offer__title">{{ offer.title }}</span>
+                      <small *ngIf="offer.statusText">{{ offer.statusText }}</small>
+                    </a>
+                  </li>
+                </ul>
+              </ng-container>
               <ul class="hs-tags" *ngIf="m.tags.length">
                 <li *ngFor="let t of m.tags">{{ t }}</li>
               </ul>
