@@ -4,6 +4,36 @@
 .publication__media {margin:0;min-width:0;background:#f1d6be;min-height:180px}
 .publication__media img {width:100%;height:100%;max-height:550px;display:block;object-fit:cover}
 .publication__body {padding:clamp(20px,3vw,38px);min-width:0;overflow-wrap:anywhere}
+// У карточки одна высота для обложки и основного блока, у встроенного видео своя строка.
+.publication:not(.publication--popup, .publication--compact) .publication__media {
+  position: relative;
+}
+.publication:not(.publication--popup, .publication--compact) .publication__media img {
+  position: absolute;
+  inset: 0;
+  max-height: none;
+}
+.publication__video {
+  grid-column: 1 / -1;
+  padding: clamp(16px, 2.5vw, 28px) clamp(20px, 3vw, 38px);
+  border-top: 1px solid currentColor;
+  border-top-color: color-mix(in srgb, currentColor 15%, transparent);
+}
+.publication__video-frame {
+  width: min(100%, 420px);
+  margin-inline: auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+}
+@media (max-width: 900px) {
+  .publication:not(.publication--popup, .publication--compact) { grid-template-columns: 1fr; }
+  .publication:not(.publication--popup, .publication--compact) .publication__media {
+    aspect-ratio: 4 / 3;
+    min-height: 0;
+  }
+}
+
 .publication__badge {font-size:clamp(21px,2.5vw,32px);font-weight:850;background:#f65359;color:#fff;border-radius:12px;padding:9px 15px;display:inline-block;margin:0 0 14px;transform:rotate(-2deg)}
 h3 {font-size:clamp(22px,2.5vw,34px);line-height:1.13;margin:0 0 14px;letter-spacing:-.03em}
 .publication__lead {font-size:17px;line-height:1.5;margin:0 0 14px}.publication__status{font-weight:700;margin:8px 0;color:#1d6369}

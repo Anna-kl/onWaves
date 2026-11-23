@@ -9,9 +9,11 @@
         [class.publication--classic]="p.content.offer.templateType === 0" [class.publication--premium]="p.content.offer.templateType === 1" [class.publication--minimal]="p.content.offer.templateType === 2"
         [attr.data-publication]="p.id" [attr.data-revision]="p.version" [attr.id]="'publication-' + p.id" [attr.data-giveaway-phase]="p.facts.giveaway?.phase">
         <button type="button" class="publication__close" *ngIf="placement === 'coupon_popup'" aria-label="Закрыть" (click)="closed.emit()">×</button>
-        <figure *ngIf="image(p) as url" class="publication__media">
-          <img *ngIf="!imageErrors.has(p.id + url)" [src]="url" [alt]="p.content.imageAlt || ''" loading="lazy" (error)="imageErrors.add(p.id + url)">
-        </figure>
+        <ng-container *ngIf="image(p) as url">
+          <figure *ngIf="!imageErrors.has(p.id + url)" class="publication__media">
+            <img [src]="url" [alt]="p.content.imageAlt || ''" loading="lazy" (error)="imageErrors.add(p.id + url)">
+          </figure>
+        </ng-container>
         <div class="publication__body">
           <p class="publication__badge" *ngIf="!compact || badge(p) !== 'Предложение'">{{ badge(p) }}</p>
           <h3 *ngIf="compact; else fullTitle"><a class="publication__compact-link" [routerLink]="compactPath(p)">{{ p.content.shortTitle || p.content.offer.title }}<span aria-hidden="true">↗</span></a></h3>
@@ -41,12 +43,15 @@
                 [href]="vkPost" target="_blank" rel="noopener noreferrer">Пост розыгрыша во ВКонтакте</a>
               <a class="publication__profile" [routerLink]="['/', p.masterSlug]">Страница мастера</a>
             </div>
-            <ng-container *ngIf="video(p) as video">
-              <app-video-player *ngIf="!videoErrors.has(p.id + video.url)" [url]="video.url" [poster]="video.posterUrl || ''"
-                [autoplay]="false" [viewportAutoplay]="false" [warmup]="false" [fullFrame]="true" (unavailable)="videoErrors.add(p.id + video.url)"></app-video-player>
-              <p *ngIf="videoErrors.has(p.id + video.url)">Видео сейчас недоступно.</p>
-            </ng-container>
           </ng-container>
+        </div>
+        <div *ngIf="!compact && video(p) as video" class="publication__video">
+          <div *ngIf="!videoErrors.has(p.id + video.url); else unavailableVideo" class="publication__video-frame">
+            <app-video-player [url]="video.url" [poster]="video.posterUrl || ''"
+              [autoplay]="false" [viewportAutoplay]="false" [warmup]="false" [fullFrame]="true"
+              (unavailable)="videoErrors.add(p.id + video.url)"></app-video-player>
+          </div>
+          <ng-template #unavailableVideo><p>Видео сейчас недоступно.</p></ng-template>
         </div>
       </article>
     </ng-template>
