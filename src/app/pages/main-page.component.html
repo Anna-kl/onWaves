@@ -23,7 +23,7 @@
       </form>
 
       <div class="hs-chips" aria-label="Популярные услуги">
-        <button type="button" class="hs-chip" *ngFor="let s of quickServices" (click)="searchService(s)">{{ s }}</button>
+        <button type="button" class="hs-chip" *ngFor="let s of quickServices$ | async" (click)="searchService(s)">{{ s }}</button>
       </div>
       <div class="hs-links">
         <button type="button" class="hs-link" (click)="toggleRubric()">Все категории</button>
@@ -61,11 +61,11 @@
   </section>
 
   <app-promotion-publications placement="home_featured"></app-promotion-publications>
-  <app-giveaway-banner *ngIf="!(hasPublicationFeatured$ | async) && giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  <app-giveaway-banner *ngIf="giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
 
   <app-promotion-publications placement="home"></app-promotion-publications>
 
-  <app-giveaway-banner *ngIf="!(hasPublicationFeatured$ | async) && !giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  <app-giveaway-banner *ngIf="giveaway.value && !giveaway.value.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
 
   <app-rubric-menu *ngIf="isRubricOpen" [isOpen]="isRubricOpen" (setCategory)="setCategory($event)"></app-rubric-menu>
 
@@ -162,7 +162,7 @@
   </section>
 
   <!-- Лента: ролики, фото работ и посты мастеров подборки, свежие сверху. -->
-  <section class="hs-section" id="feed" aria-labelledby="hs-feed-title" #feedAnchor>
+  <section class="hs-section" id="feed" *ngIf="feedVisible" aria-labelledby="hs-feed-title" #feedAnchor>
     <div class="hs-section__head">
       <div>
         <h2 id="hs-feed-title">Лента мастеров</h2>

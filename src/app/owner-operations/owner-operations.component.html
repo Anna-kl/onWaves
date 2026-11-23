@@ -64,8 +64,7 @@
       </ng-container>
       <ng-container *ngIf="tab === 'campaigns'">
         <app-review-program></app-review-program>
-        <a routerLink="/admin/giveaways" [queryParams]="{ campaign: 'svetlana-vk-2026-11' }">Призы розыгрыша Светланы</a>
-        <a routerLink="/admin/giveaways" [queryParams]="{ campaign: 'mary-skinhale-2026-11', tab: 'entries' }">Участники розыгрыша Mary</a>
+        <a routerLink="/admin/giveaways">Розыгрыши</a>
         <div class="filters"><label>Состояние<select [(ngModel)]="state" (change)="changeFilter()"><option value="">{{hasPeriod ? 'Все состояния' : 'Активные и с обязательствами'}}</option><option>Активна</option><option>Черновик</option><option>Запланирована</option><option>Приостановлена</option><option>Завершена</option></select></label>
           <label>Вид<select [(ngModel)]="kind" (change)="changeFilter()"><option value="">Все</option><option value="promoSeat">Места акции</option><option value="giveaway">Розыгрыш</option><option value="coupon">Купоны</option><option value="manualPlan">Ручной план</option></select></label>
           <label>Город<input [(ngModel)]="city" (change)="changeFilter()"></label></div>
@@ -80,7 +79,7 @@
             <div><dt>Будущий максимальный расход</dt><dd>{{c.futureMaximumKopecks | operationsMoney}}</dd></div></dl>
           <details><summary>Компоненты акции</summary><small *ngFor="let ref of c.components">{{ref}}</small></details>
           <div class="actions"><a *ngIf="c.profileUrl" [href]="c.profileUrl" target="_blank" rel="noopener">Профиль</a><a *ngIf="c.rulesUrl" [href]="c.rulesUrl" target="_blank" rel="noopener">Правила</a>
-            <a *ngIf="c.sourceType === 'giveaway' && c.masterId === '8bb0b62b-2ada-441c-adfe-e6e07acf94f8'" routerLink="/admin/giveaways" [queryParams]="{ campaign: 'svetlana-vk-2026-11' }">Назначить приз</a>
+            <a *ngIf="c.sourceType === 'giveaway'" routerLink="/admin/giveaways">Назначить приз</a>
             <button type="button" (click)="history(c.campaignKey)">История</button><ng-container *ngIf="c.sourceType === 'manualPlan'"><button type="button" (click)="addVisit(c)">Внешний визит</button><button type="button" (click)="manualEdit(c)">Изменить</button><button type="button" (click)="link(c)">Связать с записью</button></ng-container></div>
         </article></div><p class="empty" *ngIf="campaigns?.total === 0">Акций с выбранными условиями нет.</p>
         <ng-container *ngTemplateOutlet="pagination; context: {$implicit: campaigns}"></ng-container>

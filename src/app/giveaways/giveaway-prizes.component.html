@@ -21,7 +21,7 @@
   </article>
 
   <article class="gw-prize" *ngFor="let item of items">
-    <h3>{{ item.campaignCode === 'svetlana-vk-2026-11' ? 'Ваш приз у Светланы' : 'Ваш приз · ' + (item.master.name || item.campaignCode) }}</h3>
+    <h3>Ваш приз · {{ item.master.name || 'мастер' }}</h3>
     <p *ngIf="winningEntry(item.campaignCode) as entry">
       Заявка №{{ entry.number }}<ng-container *ngIf="entry.publicPageAvailable !== false"> · <a class="gw-prize__results" [routerLink]="['/giveaways', entry.campaignCode]">Посмотреть итоги</a></ng-container>
     </p>

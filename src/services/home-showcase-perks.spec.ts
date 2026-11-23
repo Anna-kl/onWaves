@@ -12,7 +12,7 @@ describe('Главная: серверные акции вне ручной по
   let result: HomePerks;
   let staleCache = false;
   const master: HomeMaster = { id: 'outside-list', link: 'soblazn_ozery', group: 'beauty',
-    title: 'Соблазн', name: 'Соблазн', subtitle: '', place: 'Озёры', tags: [], avatar: null,
+    title: 'Соблазн', name: 'Соблазн', category: 'Маникюр', subtitle: '', place: 'Озёры', tags: [], avatar: null,
     initial: 'С', showPromo: true, hasCardDetails: false, bookingEnabled: true };
   const state = (extra = {}): PromoSeatState => ({ code: 'soblazn-nails-60-2026-11', title: 'Маникюр и педикюр с покрытием',
     status: 'open', closedReason: null, startsAt: new Date(Date.now()-86400000).toISOString(),
@@ -115,10 +115,12 @@ describe('Главная: серверные акции вне ручной по
     });
   }
 
-  it('сохраняет исключение Mary для всех промо и не блокирует её отдельный купон', () => {
-    service.getPerks({...master,link:'mary',showPromo:false,hasCardDetails:true}).subscribe(value => result=value);
-    coupon().flush(offer());expect(result.coupon).not.toBeNull();expect(result.promo).toBeNull();
-    http.expectNone(req => req.url.includes('/promos/seats/') || req.url.includes('/landing/'));
+  it('показывает акцию любого мастера, если её отдал API', () => {
+    service.getPerks({...master, link: 'mary'}).subscribe(value => result = value);
+    coupon().flush(offer());
+    seats().flush(state());
+    expect(result.coupon).not.toBeNull();
+    expect(result.promo?.badge).toBe('−60%');
   });
 
   for (const extra of [{active:false},{masterParticipates:false},{campaign:null}]) {

@@ -7,7 +7,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { select, Store } from '@ngrx/store';
 import {
   BehaviorSubject, EMPTY, Observable, ReplaySubject, combineLatest, expand, filter, from, fromEvent, map, merge, mergeMap, of, scan,
-  shareReplay, startWith, switchMap, take, throttleTime, timer,
+  shareReplay, startWith, switchMap, take, tap, throttleTime, timer,
 } from 'rxjs';
 import { ProfileService } from '../../services/profile.service';
 import { selectProfileMainClient } from '../ngrx-store/mainClient/store.select';
@@ -21,7 +21,7 @@ import { AnalyticsService } from 'src/services/analytics.service';
 import {
   HomeFeedItem, HomeMaster, HomeMastersLoad, HomePerks, HomePrice, HomeShowcaseService,
 } from 'src/services/home-showcase.service';
-import { HOME_GROUP_LABEL, HOME_GROUPS, HOME_QUICK_SERVICES, HomeGroup } from './home/home-showcase.config';
+import { HOME_GROUP_LABEL, HOME_GROUPS, HomeGroup } from './home/home-showcase.config';
 import { GiveawayCampaign, GiveawayLoad } from '../DTO/views/giveaway/giveaway';
 import { GiveawaysService } from '../../services/giveaways.service';
 import { PromoSeatsService } from '../../services/promo-seats.service';
@@ -51,7 +51,7 @@ export class MainPageComponent implements OnInit, AfterViewInit {
   isAuth = false;
   isRubricOpen = false;
 
-  readonly quickServices = HOME_QUICK_SERVICES;
+  quickServices$!: Observable<string[]>;
   readonly groupLabel = HOME_GROUP_LABEL;
   readonly homeGroups = HOME_GROUPS;
   readonly isBrowser: boolean;
@@ -74,6 +74,7 @@ export class MainPageComponent implements OnInit, AfterViewInit {
   demo$!: Observable<HomeMaster | null>;
 
   feed$!: Observable<HomeFeedItem[] | null>;
+  feedVisible = true;
   feedLimit = FEED_PAGE;
   giveaway: GiveawayLoad<GiveawayCampaign> = { kind: 'loading', value: null };
   private readonly feedRequested$ = new ReplaySubject<void>(1);
@@ -111,8 +112,6 @@ export class MainPageComponent implements OnInit, AfterViewInit {
               @Inject(PLATFORM_ID) platformId: object, @Optional() private publications:PromotionPublicationsService|null=null) {
     this.isBrowser = isPlatformBrowser(platformId);
   }
-
-  readonly hasPublicationFeatured$ = (this.publications?.state$ ?? of<PublicationBatch>({items:[],managedSources:[]})).pipe(map(state=>state.items.some(p=>p.content.placements.includes('home_featured'))));
 
   ngOnInit(): void {
     this.dictionary.getMainCategories().pipe(take(1)).subscribe(result => {
@@ -181,13 +180,20 @@ export class MainPageComponent implements OnInit, AfterViewInit {
     this.demo$ = this.masters$.pipe(
       map(list => list.find(m => m.group === 'beauty' && m.bookingEnabled && !!m.avatar) ?? null)
     );
+    this.quickServices$ = this.masters$.pipe(
+      map(list => [...new Set(list.map(m => m.category?.trim()).filter((name): name is string => !!name))].slice(0, 8)),
+    );
 
     // Цены — отдельные запросы прайса на каждого мастера; на сервере их не ждём.
     this.prices$ = this.isBrowser
       ? this.masters$.pipe(
-        switchMap(list => merge(...list.filter(m => m.hasCardDetails && m.bookingEnabled).map(m => this.showcase.getMinPrice(m.id, m.priceText, m.priceServiceNames).pipe(
-          map(price => ({ id: m.id, price }))
-        )))),
+        switchMap(list => {
+          const bookable = list.filter(m => m.bookingEnabled);
+          if (!bookable.length) return EMPTY;
+          return merge(...bookable.map(m => this.showcase.getMinPrice(m.id).pipe(
+            map(price => ({ id: m.id, price })),
+          )));
+        }),
         scan((acc, { id, price }) => ({ ...acc, [id]: price }), {} as Record<string, HomePrice | null>),
         startWith({} as Record<string, HomePrice | null>),
         shareReplay({ bufferSize: 1, refCount: true })
@@ -218,6 +224,7 @@ export class MainPageComponent implements OnInit, AfterViewInit {
       switchMap(() => this.masters$),
       switchMap(list => this.showcase.getFeed(list)),
       startWith(null),
+      tap(items => { if (items) this.feedVisible = items.length > 0; }),
       shareReplay({ bufferSize: 1, refCount: true })
     );
   }

@@ -4,7 +4,8 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { GiveawayCampaign, GiveawayLoad, GiveawayPrizePublic } from '../DTO/views/giveaway/giveaway';
-import { bannerVisible, formatMsk, giveawayHasVk, giveawayHasWebsite, phaseHeadline, prizeDeadline } from '../../helpers/giveaway';
+import { bannerVisible, formatMsk, giveawayHasVk, giveawayHasWebsite, prizeDeadline } from '../../helpers/giveaway';
+import { keepAmountsIntact } from '../../helpers/giveaway-copy';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GiveawayFeaturedPostComponent } from './giveaway-featured-post.component';
 
@@ -47,13 +48,12 @@ export class GiveawayBannerComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   get title(): string {
-    if (!this.isSvetlana) {
-      if (this.showPrizes) return this.campaign?.title ?? '';
-      if (this.campaign?.phase === 'results_published') return 'Итоги розыгрыша';
-    }
-    if (this.campaign?.phase === 'active') return 'Два приза на красоту';
-    if (this.campaign?.phase === 'scheduled') return 'Скоро — два приза на красоту';
-    return this.campaign ? phaseHeadline(this.campaign.phase) : '';
+    const campaign = this.campaign;
+    if (!campaign) return '';
+    if (this.showPrizes) return campaign.title;
+    if (campaign.phase === 'results_published') return campaign.title || 'Итоги розыгрыша';
+    if (campaign.phase === 'awaiting_results') return 'Приём заявок завершён';
+    return campaign.title;
   }
 
   get showPrizes(): boolean {
@@ -64,11 +64,10 @@ export class GiveawayBannerComponent implements OnChanges, AfterViewInit, OnDest
     return this.vkEntry && this.campaign?.phase === 'active' && !!this.campaign.vkPostUrl && !this.linkToMaster;
   }
 
-  get isSvetlana(): boolean { return this.campaign?.code === 'svetlana-vk-2026-11'; }
   get websiteEntry(): boolean { return giveawayHasWebsite(this.campaign?.entryMode); }
   get vkEntry(): boolean { return giveawayHasVk(this.campaign?.entryMode); }
 
-  get linkToMaster(): boolean { return !this.campaign?.configured && !this.websiteEntry && this.variant === 'home' && !this.isSvetlana && this.showPrizes; }
+  get linkToMaster(): boolean { return !this.campaign?.configured && !this.websiteEntry && this.variant === 'home' && this.showPrizes; }
 
   get entryParams(): Record<string, string> {
     if (!this.websiteEntry || this.campaign?.phase !== 'active') return {};
@@ -80,15 +79,12 @@ export class GiveawayBannerComponent implements OnChanges, AfterViewInit, OnDest
     return params;
   }
 
-  get hasWorkPhotos(): boolean {
-    return this.campaign?.code === 'svetlana-vk-2026-11' && !this.campaign.banner?.imageUrl;
+  get introText(): string {
+    return keepAmountsIntact(this.campaign?.summary ?? '');
   }
 
   prizeCaption(prize: GiveawayPrizePublic): string {
-    if (!this.isSvetlana) return prize.title;
-    if (prize.policy?.maxServices === 2 && prize.policy.maxVisits === 2) return 'До двух услуг и двух визитов';
-    if (prize.policy?.maxServices === 1) return 'Купон на одну услугу';
-    return prize.title;
+    return keepAmountsIntact(prize.title);
   }
 
   get deadline(): string | null {
@@ -100,7 +96,7 @@ export class GiveawayBannerComponent implements OnChanges, AfterViewInit, OnDest
       return formatMsk(campaign.startsAt);
     }
     if (campaign.phase === 'active') {
-      return this.isSvetlana || campaign.configured ? formatMsk(campaign.entriesCloseAt) : prizeDeadline(campaign.entriesCloseAt);
+      return campaign.configured ? formatMsk(campaign.entriesCloseAt) : prizeDeadline(campaign.entriesCloseAt);
     }
     return null;
   }

@@ -92,25 +92,28 @@ describe('Главная: список мастеров', () => {
     third.unsubscribe();
   });
 
-  it('показывает работы нового мастера из API и сохраняет ограничения альбомов Mary', () => {
+  it('показывает альбомы из API и не пускает медицинские обещания в ленту', () => {
     const sub = service.getMastersLoad().subscribe(value => load = value);
-    page().flush({ items: [row(1, { link: 'mary' }), row(2, { link: 'new-master' })], nextCursor: null });
+    page().flush({ items: [row(1, { link: 'mary', category: 'Шугаринг' }), row(2, { link: 'new-master' })], nextCursor: null });
     const mary = load.masters[0];
-    expect(mary.showPromo).toBeFalse();
-    expect(mary.feedAlbums).toEqual(['Депиляция']);
+    expect(mary.showPromo).toBeTrue();
+    expect(mary.category).toBe('Шугаринг');
+    expect(mary.feedAlbums).toBeUndefined();
     const newMaster = load.masters[1];
-    expect(newMaster.hasCardDetails).toBeFalse();
+    expect(newMaster.hasCardDetails).toBeTrue();
     let items: HomeFeedItem[] = [];
     service.getFeed(load.masters).subscribe(value => items = value);
     http.expectOne(req => req.url.includes('posts-profile/001')).flush([]);
     http.expectOne(req => req.url.endsWith('/albums/001')).flush([
       { id: 'approved', name: 'Депиляция', countImages: 1 },
-      { id: 'excluded', name: 'Другой альбом', countImages: 1 },
+      { id: 'other', name: 'Другой альбом', countImages: 1 },
     ]);
     http.expectOne(req => req.url.endsWith('/albums/image/approved')).flush([
       { id: 'mary-work', url: '/mary.jpg', dateCreated: '2026-11-18T00:00:00Z' },
     ]);
-    http.expectNone(req => req.url.endsWith('/albums/image/excluded'));
+    http.expectOne(req => req.url.endsWith('/albums/image/other')).flush([
+      { id: 'other-work', url: '/other.jpg', dateCreated: '2026-11-17T00:00:00Z' },
+    ]);
     http.expectOne(req => req.url.includes('posts-profile/002')).flush([
       { id: 'blocked-post', title: 'Лазер', dateCreated: '2026-11-22T00:00:00Z' },
     ]);
@@ -121,7 +124,7 @@ describe('Главная: список мастеров', () => {
       { id: 'new-work', url: '/new.jpg', dateCreated: '2026-11-21T00:00:00Z' },
     ]);
     expect(items.map(item => [item.id, item.master.link])).toEqual([
-      ['new-work', 'new-master'], ['mary-work', 'mary'],
+      ['new-work', 'new-master'], ['mary-work', 'mary'], ['other-work', 'mary'],
     ]);
     sub.unsubscribe();
   });
