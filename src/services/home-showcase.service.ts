@@ -18,7 +18,7 @@ import { TypeImage } from 'src/app/DTO/enums/typeImage';
 import { displayPriceUnit, isPriceBoundSet } from 'src/helpers/common/price.helpers';
 import { resolveAvatarUrl } from 'src/helpers/common/avatar1';
 import {
-  HOME_CARD_DETAILS, HOME_FEED_STOP_WORDS, HomeGroup,
+  HOME_FEED_STOP_WORDS, HomeGroup,
 } from 'src/app/pages/home/home-showcase.config';
 
 export interface HomeMaster {
@@ -30,6 +30,8 @@ export interface HomeMaster {
   name: string;
   /** «Лиана · Центральная, 5» или список городов выезда. */
   subtitle: string;
+  /** Рубрика с `profiles/home-masters`, для чипов поиска. */
+  category: string;
   /** Address on its own line when a specialization was set for the home card. */
   address?: string;
   /** Короткая метка города на плашке карточки. */
@@ -230,7 +232,7 @@ export class HomeShowcaseService {
           params: { masterId: master.id }, headers: { 'Cache-Control': 'no-store' },
         })
           .pipe(catchError(() => of(null))),
-        promo: master.showPromo ? this.promoSeats.readState(master.id, undefined, true).pipe(
+        promo: this.promoSeats.readState(master.id, undefined, true).pipe(
           switchMap(load => {
             if (load.kind === 'failed') return of(null);
             const campaign = load.kind === 'ready' ? load.value : null;
@@ -242,7 +244,7 @@ export class HomeShowcaseService {
               catchError(() => of(null)),
             );
           }),
-        ) : of(null),
+        ),
       }).pipe(
         map(({ offer, promo }) => ({
           coupon: this.couponOf(offer),
@@ -341,9 +343,9 @@ export class HomeShowcaseService {
   private toMaster(p: HomeProfile): HomeMaster {
     const slug = p.link?.trim();
     const link = slug && !/[\/:?#\s]/.test(slug) ? slug : p.id;
-    const cfg = HOME_CARD_DETAILS.find(item => item.link.toLowerCase() === slug?.toLowerCase());
     const title = p.name?.trim() || 'Мастер OnWaves';
     const specialization = p.specialization?.trim();
+    const category = p.category?.trim() || '';
 
     return {
       id: p.id,
@@ -351,17 +353,15 @@ export class HomeShowcaseService {
       group: p.group,
       title,
       name: title,
-      subtitle: specialization || [p.category || cfg?.title, p.address].filter(Boolean).join(' · '),
+      category,
+      subtitle: specialization || [category, p.address].filter(Boolean).join(' · '),
       address: specialization ? p.address?.trim() : undefined,
       place: p.city || '',
-      tags: cfg?.tags ?? [],
+      tags: [],
       avatar: p.avatarUrl ? resolveAvatarUrl(p.avatarUrl) : null,
       initial: title.charAt(0).toUpperCase(),
-      feedAlbums: cfg?.feedAlbums,
-      priceText: cfg?.priceText,
-      priceServiceNames: cfg?.priceServiceNames,
-      showPromo: cfg?.showPromo !== false,
-      hasCardDetails: !!cfg,
+      showPromo: true,
+      hasCardDetails: true,
       bookingEnabled: p.bookingEnabled === true,
     };
   }
@@ -393,8 +393,7 @@ export class HomeShowcaseService {
 
   private albumMedia(m: HomeMaster): Observable<HomeFeedItem[]> {
     return this.http.get<AlbumView[]>(`${this.api}albums/${m.id}`).pipe(
-      map(albums => (albums ?? []).filter(a => a.countImages > 0
-        && (!m.feedAlbums || m.feedAlbums.includes(a.name)))),
+      map(albums => (albums ?? []).filter(a => a.countImages > 0)),
       switchMap(albums => from(albums).pipe(
         mergeMap(a => this.http.get<IViewImage[]>(`${this.api}albums/image/${a.id}`)
           .pipe(catchError(() => of([] as IViewImage[]))), FEED_ALBUMS_IN_FLIGHT),

@@ -31,8 +31,6 @@
     <app-giveaway-entry-registry *ngIf="websiteEntry && tab === 'entries' && !campaign?.configured && campaign as activeCampaign" [campaign]="activeCampaign" (published)="reload()"></app-giveaway-entry-registry>
     <p *ngIf="campaign?.configured">Реестр, импорт и публикация итогов доступны через API конструктора. Здесь можно назначить приз по номеру из зафиксированного реестра.</p>
     <form *ngIf="campaign && (campaign.configured || !websiteEntry || tab === 'assign')" (ngSubmit)="check()">
-      <p *ngIf="campaignCode === 'svetlana-vk-2026-11'">Мастер — Светлана Бирюкова, Озёры.</p>
-
       <fieldset *ngIf="campaign">
         <legend>Призовое место</legend>
         <label class="gw-admin__slot" *ngFor="let item of campaign.slots">

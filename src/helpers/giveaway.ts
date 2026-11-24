@@ -1,4 +1,4 @@
-import { GiveawayCampaign, GiveawayPhase } from 'src/app/DTO/views/giveaway/giveaway';
+import { GiveawayCampaign } from 'src/app/DTO/views/giveaway/giveaway';
 
 const PRIZE_RETURN = 'ow-prize-cabinet';
 const PRIZE_DRAFT = 'ow-prize-draft';
@@ -63,18 +63,6 @@ export function bannerVisible(campaign: GiveawayCampaign | null | undefined, pla
     return false;
   }
   return true;
-}
-
-export function phaseHeadline(phase: GiveawayPhase): string {
-  switch (phase) {
-    case 'draft': return 'Готовим розыгрыш двух призов';
-    case 'scheduled': return 'Скоро розыгрыш двух призов';
-    case 'awaiting_results': return 'Приём заявок завершён';
-    case 'results_published': return 'Итоги розыгрыша Светланы';
-    case 'archived':
-    case 'canceled': return 'Розыгрыш завершён';
-    default: return 'Два приза на услуги Светланы — в розыгрыше';
-  }
 }
 
 /** Только внутренний путь без чужого origin, телефона и токена. */

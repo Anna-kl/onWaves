@@ -6,10 +6,11 @@ import { Store } from '@ngrx/store';
 import { RESPONSE } from '@nguniversal/express-engine/tokens';
 import type { Response } from 'express';
 import { take } from 'rxjs';
-import { GiveawayCampaign, GiveawayLoad } from '../DTO/views/giveaway/giveaway';
+import { GiveawayCampaign, GiveawayLoad, GiveawayPrizePolicy } from '../DTO/views/giveaway/giveaway';
 import { UserType } from '../DTO/classes/profiles/profile-user.model';
 import { selectProfileMainClient } from '../ngrx-store/mainClient/store.select';
-import { formatMsk, giveawayIndexable, phaseHeadline, prizeDeadline, rememberPrizeCabinetReturn } from '../../helpers/giveaway';
+import { formatMsk, giveawayIndexable, prizeDeadline, rememberPrizeCabinetReturn } from '../../helpers/giveaway';
+import { prizeAllowanceLine } from '../../helpers/giveaway-copy';
 import { seatsLeftText } from '../profile-ba/helpers/promo-seats';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GiveawaysService } from '../../services/giveaways.service';
@@ -53,7 +54,12 @@ export class GiveawayPageComponent implements OnInit {
   reload(): void {
     this.load = { kind: 'loading', value: null };
     this.campaignRequest?.unsubscribe();
-    const code = this.route.snapshot.paramMap.get('code') ?? 'svetlana-vk-2026-11';
+    const code = this.route.snapshot.paramMap.get('code')
+      || (this.isPreview ? this.route.snapshot.queryParamMap.get('campaign') : null);
+    if (!code) {
+      this.applyCampaign({ kind: 'empty', value: null });
+      return;
+    }
     this.campaignRequest = this.giveaways.getCampaign(code, this.isPreview).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(load => {
       this.applyCampaign(load);
     });
@@ -95,16 +101,13 @@ export class GiveawayPageComponent implements OnInit {
   get headline(): string {
     const campaign = this.campaign;
     if (!campaign) return 'Розыгрыш OnWaves';
-    if (this.isSvetlana) return phaseHeadline(campaign.phase);
     if (campaign.phase === 'awaiting_results') return 'Приём заявок завершён';
-    if (campaign.phase === 'results_published') return 'Итоги розыгрыша';
+    if (campaign.phase === 'results_published') return campaign.title || 'Итоги розыгрыша';
     return campaign.title;
   }
 
-  get isSvetlana(): boolean { return this.campaign?.code === 'svetlana-vk-2026-11'; }
-
   get closeLabel(): string | null {
-    return this.isSvetlana || this.campaign?.configured ? formatMsk(this.campaign?.entriesCloseAt) : prizeDeadline(this.campaign?.entriesCloseAt);
+    return this.campaign?.configured ? formatMsk(this.campaign?.entriesCloseAt) : prizeDeadline(this.campaign?.entriesCloseAt);
   }
 
   get startLabel(): string | null {
@@ -131,7 +134,11 @@ export class GiveawayPageComponent implements OnInit {
   }
 
   resultsDate(iso?: string | null): string | null {
-    return formatMsk(iso, this.isSvetlana);
+    return formatMsk(iso, this.campaign?.configured === true);
+  }
+
+  allowanceLine(policy: GiveawayPrizePolicy): string {
+    return prizeAllowanceLine(policy.maxServices ?? policy.maxVisits, policy.maxVisits, policy.allowClientTopUp);
   }
 
   onVk(): void {
@@ -174,7 +181,7 @@ export class GiveawayPageComponent implements OnInit {
     if (load.kind === 'empty' && !this.isPreview) this.response?.status(404);
     this.applySeo(load.value);
     const masterId = load.kind === 'ready' ? load.value?.master?.id : null;
-    if (!masterId || !this.isBrowser || !this.isSvetlana) {
+    if (!masterId || !this.isBrowser || !load.value?.bookingOffer) {
       this.seats = null;
       this.seatsFailed = false;
       return;

@@ -29,10 +29,10 @@
           <h2>{{ prize.title }}</h2>
           <p>{{ prize.rewardType === 'amount_coupon' ? 'Купон до' : prize.rewardType === 'service' || websiteEntry || prize.policy?.anyMasterService === false ? 'Стоимость приза' : 'До' }} {{ prize.maxAmountRub | number:'1.0-2' }} ₽<ng-container *ngIf="prize.rewardType === 'service' || (!item.configured && websiteEntry)"> · бесплатно для победительницы</ng-container></p>
           <p *ngIf="prize.rewardType === 'amount_coupon' && prize.policy as policy">
-            До {{ policy.maxServices }} услуг за {{ policy.maxVisits }} визита. {{ policy.allowClientTopUp ? 'Сверх остатка можно доплатить.' : 'Выберите услуги в пределах остатка.' }}
+            {{ allowanceLine(policy) }}
           </p>
           <p *ngIf="prize.policy">{{ prize.policy.description }}</p>
-          <p *ngIf="!isSvetlana && prizeEnd(prize.bookingEndsAt)">Записаться по {{ prizeEnd(prize.bookingEndsAt) }} включительно.</p>
+          <p *ngIf="prizeEnd(prize.bookingEndsAt)">Записаться по {{ prizeEnd(prize.bookingEndsAt) }} включительно.</p>
           <p *ngIf="prize.policy && prizeEnd(prize.policy.visitEndsAt)">Использовать по {{ prizeEnd(prize.policy.visitEndsAt) }} включительно.</p>
           <p *ngIf="!prize.policy && prize.serviceNames?.length">{{ prize.serviceNames.join(', ') }}</p>
           <p *ngIf="!prize.policy && !prize.serviceNames?.length">Услуга этой позиции ещё уточняется.</p>
@@ -56,18 +56,16 @@
       <a class="gw-btn gw-btn--ghost" *ngIf="vkEntry && item.phase === 'results_published' && item.vkResultsUrl" [href]="item.vkResultsUrl" target="_blank" rel="noopener noreferrer">Итоги во VK</a>
       <p *ngIf="!websiteEntry && item.phase === 'active' && !item.vkPostUrl">Ссылка на конкурсный пост появится, когда он будет опубликован.</p>
 
-      <section class="gw-card gw-offer" *ngIf="isSvetlana; else masterBooking">
-        <h2>Можно записаться к Светлане со скидкой</h2>
-        <p *ngIf="seatsFailed">Сейчас не удалось проверить скидку. Не обещаем цену, пока сервер не ответит.</p>
-        <p *ngIf="!seatsFailed && seatsOpen && fixedCoupon">
-          Новым клиенткам без выполненных визитов через OnWaves — {{ item.bookingOffer?.fixedDiscountRub }} ₽ на первую запись.
-          Первым пяти — дополнительно 20 % на подходящую услугу.
+      <section class="gw-card gw-offer" *ngIf="item.bookingOffer as offer; else masterBooking">
+        <h2>Запись к {{ item.master.name }}</h2>
+        <p *ngIf="seatsFailed">Сейчас не удалось проверить места. Цену подтверждаем по ответу сервера.</p>
+        <p *ngIf="!seatsFailed && fixedCoupon">
+          Скидка {{ offer.fixedDiscountRub }} ₽ на первую запись.
+          <ng-container *ngIf="offer.extraPercent"> Дополнительно {{ offer.extraPercent }}% на подходящую услугу.</ng-container>
         </p>
-        <p *ngIf="!seatsFailed && !seatsOpen && fixedCoupon">
-          Места с дополнительными 20 % закончились. Новым клиенткам доступна скидка {{ item.bookingOffer?.fixedDiscountRub }} ₽.
-        </p>
-        <p *ngIf="!fixedCoupon && !seatsFailed">Скидка для записи появится здесь, когда сервер подтвердит предложение.</p>
+        <p *ngIf="!fixedCoupon && offer.extraPercent && !seatsFailed">Дополнительно {{ offer.extraPercent }}% на подходящую услугу.</p>
         <p *ngIf="seatsLine">{{ seatsLine }}</p>
+        <a class="gw-btn gw-btn--ghost" *ngIf="offer.termsUrl" [href]="offer.termsUrl">Условия записи</a>
         <a class="gw-btn gw-btn--ghost" [routerLink]="['/', item.master.slug]" (click)="onBooking()">Посмотреть работы и выбрать время</a>
       </section>
       <ng-template #masterBooking>
