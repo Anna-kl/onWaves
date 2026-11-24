@@ -41,6 +41,18 @@ describe('MyNotesComponent', () => {
     await component.getListRecords(); await firstValueFrom(component.records$!);
     expect(component.reviewActions['done']?.eligibility?.existingReviewId).toBe('existing');
   });
+
+  it('показывает причину отказа вместо загрузки записей', async () => {
+    recordsApi.getUserRecords.and.returnValue(throwError(() => ({ status: 401 })));
+    await component.getListRecords();
+    expect(await firstValueFrom(component.records$!)).toBeNull();
+    expect(component.recordsLoadError).toBe('Войдите, чтобы посмотреть свои записи.');
+
+    recordsApi.getUserRecords.and.returnValue(throwError(() => ({ status: 403 })));
+    await component.getListRecords();
+    expect(await firstValueFrom(component.records$!)).toBeNull();
+    expect(component.recordsLoadError).toBe('Эти записи доступны владельцу профиля.');
+  });
 });
 
 @Component({ selector: 'app-loader-on-waves', template: '' })

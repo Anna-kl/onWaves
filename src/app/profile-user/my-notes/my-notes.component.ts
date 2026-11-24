@@ -27,7 +27,7 @@ import { IChooseDayOfCalendar } from '../../DTO/views/calendar/IChooseDayOfCalen
 import { IFreeSlotSchedule } from '../../DTO/views/schedule/IFreeSlotSchedule';
 import { IPendingReschedule } from '../../DTO/views/records/IPendingReschedule';
 import { toCalendarDate } from '../../profile-ba/helpers/booking-date';
-import { toHoursMinutesString } from '../../../helpers/dateUtils/dateUtils';
+import { formatDateTimeForApi, toHoursMinutesString } from '../../../helpers/dateUtils/dateUtils';
 
 interface ReviewState {
   loading: boolean;
@@ -46,7 +46,8 @@ interface ReviewState {
 export class MyNotesComponent implements OnInit {
 
   id!: string | null;
-  records$: Observable<IViewRecordUser[]>|null = null;
+  records$: Observable<IViewRecordUser[] | null> | null = null;
+  recordsLoadError = '';
   reviewActions: { [recordId: string]: ReviewState | undefined } = {};
   sale: number = 0;
   @ViewChild('rescheduleModal') rescheduleModal!: TemplateRef<unknown>;
@@ -71,10 +72,19 @@ export class MyNotesComponent implements OnInit {
   }
 
   public async getListRecords(){
-    this.records$ = this._apiRecords.getUserRecords(this.id!, new Date().toLocaleString()).pipe(
+    this.recordsLoadError = '';
+    this.records$ = this._apiRecords.getUserRecords(this.id!, formatDateTimeForApi()).pipe(
       switchMap(records => {
         const checks = (records ?? []).filter(record => this.canCheckReview(record)).map(record => this.reviewState(record));
         return (checks.length ? forkJoin(checks) : of([])).pipe(map(() => records));
+      }),
+      catchError(error => {
+        this.recordsLoadError = error?.status === 401
+          ? 'Войдите, чтобы посмотреть свои записи.'
+          : error?.status === 403
+            ? 'Эти записи доступны владельцу профиля.'
+            : 'Не удалось загрузить записи.';
+        return of(null);
       }),
     );
 

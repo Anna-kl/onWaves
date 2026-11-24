@@ -90,7 +90,10 @@ export class RecordService {
   }
 
   getUserRecords(id: string, date: string){
-    return this.http.get<IViewRecordUser[]>(`${this.url}get-user/${id}?dateTimeStr=${date}`).pipe(
+    return this.http.get<IViewRecordUser[]>(`${this.url}get-user/${id}`, {
+      headers: this.authHeaders(),
+      params: { dateTimeStr: date },
+    }).pipe(
       tap(data => this.recordsUser$.next(data)));
   }
 

@@ -56,9 +56,10 @@ describe('Главная: список мастеров', () => {
       title: 'Соблазн', place: 'Озёры', link: 'soblazn_ozery', group: 'beauty', bookingEnabled: true, showPromo: true,
     }));
     expect(load.masters[13]).toEqual(jasmine.objectContaining({
-      link: '014', group: 'other', title: 'Мастер OnWaves', place: '', bookingEnabled: false,
-      tags: [], avatar: null, priceText: undefined,
+      link: '014', group: 'other', title: 'Мастер OnWaves', category: '', place: '', bookingEnabled: false,
+      tags: [], avatar: null,
     }));
+    expect(load.masters[13].priceText).toBeUndefined();
     sub.unsubscribe();
   });
 

@@ -343,9 +343,10 @@
       <!-- Контакты  END -->
     </div><!--list1200-->
   </div>
- <ng-template #loading>
-            <app-loader-on-waves></app-loader-on-waves>
-     </ng-template>
+  <ng-template #loading>
+    <p *ngIf="recordsLoadError; else pendingRecords" role="alert">{{ recordsLoadError }}</p>
+    <ng-template #pendingRecords><app-loader-on-waves></app-loader-on-waves></ng-template>
+  </ng-template>
 </div>
 <ng-template #rescheduleModal>
   <div class="client-reschedule" *ngIf="rescheduleRecord as record" role="dialog" aria-labelledby="client-reschedule-title">
