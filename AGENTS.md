@@ -237,6 +237,7 @@ npm run generateMenu      # node ./node/categories/generateCategories.js
 - График мастера — неделя / день / шаблон. Конец интервала может быть 00:00 следующих суток; это явный конец, не баг. Перерывы — `docs/backend/schedule-break-closed-hours-2026-10-20.md`.
 - В журнале запись может нести снимок акции: `giveaway_prize`, `promo_seat`, `welcome`, `legacy_coupon`, `master_discount`, `review_reward`. Не подменяй вид скидки соседним контуром.
 - Не кешируй HTML/слоты агрессивно. Не показывай «окна», которых API уже не отдаёт.
+- Перенос мастером — `POST records/reschedule/{profileId}`: слот меняется сразу, клиенту уходит уведомление. Перенос клиентом — `POST records/reschedule-requests/{clientProfileId}`: время визита двигается после подтверждения мастера. Контракт `docs/backend/client-reschedule-request-2026-11-23.md`. Из кабинета клиента мастерский `reschedule` не вызывать.
 
 ### Калькулятор и смета
 
@@ -352,6 +353,7 @@ NgRx-ключи **не переименовывать** (опечатки — ч
 |----------|------|
 | `docs/public-profile-performance-backend.md` | bootstrap публичного профиля / booking |
 | `docs/backend/booking-free-slots-consistency.md` | слоты месяца = get-free-slot |
+| `docs/backend/client-reschedule-request-2026-11-23.md` | клиент просит перенос, мастер подтверждает |
 | `docs/backend/guest-booking-quick-register.md` | гостевая запись |
 | `docs/backend/owner-operations-2026-11-04.md` | реестр акций и выплат владельца |
 | `docs/backend/schedule-master-week-2026-10-19.md` | неделя графика мастера |

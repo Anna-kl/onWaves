@@ -129,6 +129,16 @@
   align-items: center;
 }
 
+.reschedule-ask {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: #043c48;
+
+  p { margin: 0; }
+  button { justify-content: center; }
+}
+
 .btn-reschedule {
   display: inline-flex;
   align-items: center;

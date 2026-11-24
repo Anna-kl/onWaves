@@ -28,6 +28,8 @@ export class CalendarComponent implements OnChanges, OnDestroy {
   @Input() duration: number | undefined;
   /** Точка приёма: слоты «на месте» считаются по её графику. */
   @Input() pointId: string|null = null;
+  /** Запись, чья просьба о переносе не должна занимать слот в этом календаре. */
+  @Input() exceptRecordId: string|null = null;
   @Input() initialWorkDays: Schedule[] | null = null;
   @Input() period?: string;
   @Input() isCabinet:boolean = false;
@@ -56,7 +58,7 @@ export class CalendarComponent implements OnChanges, OnDestroy {
       this.parentOwnsWorkDays = true;
     }
 
-    const contextChanged = ['userId', 'serviceId', 'pointId', 'duration'].some(key => changes[key] && !changes[key].firstChange);
+    const contextChanged = ['userId', 'serviceId', 'pointId', 'duration', 'exceptRecordId'].some(key => changes[key] && !changes[key].firstChange);
     if (contextChanged) {
       this.scheduleRequestId++;
       this.scheduleSubscription?.unsubscribe();
@@ -126,7 +128,7 @@ export class CalendarComponent implements OnChanges, OnDestroy {
     this.isLoading = true;
     this.workDays = [];
     this.changeToday(year, month, this.today?.getDate());
-    this.scheduleSubscription = this._api.getWorkDaysInMonth(id, year, month + 1, this.serviceId, this.pointId, this.duration)
+    this.scheduleSubscription = this._api.getWorkDaysInMonth(id, year, month + 1, this.serviceId, this.pointId, this.duration, this.exceptRecordId)
       .subscribe({
         next: workDays => {
           if (requestId !== this.scheduleRequestId || year !== this.year || month !== this.month) return;

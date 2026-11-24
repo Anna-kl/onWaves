@@ -166,11 +166,12 @@ export class ScheduleService {
    * слотов («поместится ли ЭТА услуга»), плюс отсекает прошедшие дни и лид-тайм. Без него —
    * прежняя эвристика по самой короткой услуге мастера (её ждёт календарь БА, там нужен `countNew`).
    */
-  public getWorkDaysInMonth(id: string, year: number, month: number, serviceId?: string | null, pointId?: string | null, duration?: number){
+  public getWorkDaysInMonth(id: string, year: number, month: number, serviceId?: string | null, pointId?: string | null, duration?: number, exceptRecordId?: string | null){
     const service = serviceId ? `&serviceId=${encodeURIComponent(serviceId)}` : '';
     const minutes = duration && duration > 0 ? `&duration=${duration}` : '';
     const point = pointQuery(pointId);
-    return this.http.get<Schedule[]>(`${this.baseUrl}schedules/days-in-month?year=${year}&month=${month}&id=${id}${service}${point}${minutes}`).pipe(
+    const except = exceptRecordId ? `&exceptRecordId=${encodeURIComponent(exceptRecordId)}` : '';
+    return this.http.get<Schedule[]>(`${this.baseUrl}schedules/days-in-month?year=${year}&month=${month}&id=${id}${service}${point}${minutes}${except}`).pipe(
       map(rows => rows.map(normalizeDaysInMonthRow)),
       tap(data => this.getWorkDayInMonth$.next(data)));
   }
@@ -204,8 +205,8 @@ export class ScheduleService {
    * `dayId` — основной идентификатор; `day` (ISO `yyyy-MM-dd`) используется бэком как запасной.
    * Контракт: docs/backend/booking-free-slots-consistency.md
    */
-  public getFreeSlotDetailed(id: string, duration: number, dayId?: string, day?: string, pointId?: string | null): Observable<IFreeSlotsResponse>{
-    return this.http.post<IFreeSlotsResponse>(`${this.baseUrl}services/get-free-slot-detailed/${id}`, { duration, dayId, day, ...pointBody(pointId) })
+  public getFreeSlotDetailed(id: string, duration: number, dayId?: string, day?: string, pointId?: string | null, exceptRecordId?: string | null): Observable<IFreeSlotsResponse>{
+    return this.http.post<IFreeSlotsResponse>(`${this.baseUrl}services/get-free-slot-detailed/${id}`, { duration, dayId, day, exceptRecordId: exceptRecordId || null, ...pointBody(pointId) })
       .pipe(map(normalizeFreeSlotsResponse));
   }
 

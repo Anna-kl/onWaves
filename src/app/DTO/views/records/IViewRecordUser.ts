@@ -6,6 +6,8 @@ import {IViewBusinessProfile} from "../business/IViewBussinessProfile";
 import {PaymentMethodType} from "../../enums/paymentMethodType";
 import {CouponSnapshot} from "../promo/welcome-coupon";
 import { ReviewRewardBookingSnapshot } from '../promo/review-rewards';
+import { IRecordLocation } from '../../classes/records/recordLocation';
+import { IPendingReschedule } from './IPendingReschedule';
 
 export interface IViewRecordUser extends INote{
   id: string;
@@ -27,6 +29,11 @@ export interface IViewRecordUser extends INote{
   prizeSnapshot?: CouponSnapshot | null;
   reviewRewards?: ReviewRewardBookingSnapshot | null;
   methodsPayment: PaymentMethodType[];
+  /** Точка графика визита. Нужна календарю переноса. */
+  schedulePointId?: string | null;
+  location?: IRecordLocation | null;
+  /** Просьба ждёт мастера. null — перенос не просили. */
+  pendingReschedule?: IPendingReschedule | null;
 }
 
 export interface INote {

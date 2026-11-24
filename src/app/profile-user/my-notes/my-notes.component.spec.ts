@@ -7,6 +7,7 @@ import { firstValueFrom, of, throwError } from 'rxjs';
 import { CurrencyType } from 'src/app/DTO/enums/currencyType';
 import { RecordStatus } from 'src/app/DTO/enums/recordStatus';
 import { RecordService } from 'src/services/record.service';
+import { ScheduleService } from 'src/services/schedule.service';
 import { VerifiedReviewsService } from 'src/services/verified-reviews.service';
 
 import { MyNotesComponent } from './my-notes.component';
@@ -21,7 +22,7 @@ describe('MyNotesComponent', () => {
     TestBed.configureTestingModule({});
     recordsApi = { getUserRecords: jasmine.createSpy().and.returnValue(of(records)) };
     reviews = { eligibility: jasmine.createSpy().and.returnValue(of({canReview:true})) };
-    component = new MyNotesComponent(recordsApi, {} as any, {} as any, {} as any, {} as any, reviews, TestBed.inject(DestroyRef));
+    component = new MyNotesComponent(recordsApi, {} as any, {} as any, {} as any, {} as any, reviews, {} as ScheduleService, TestBed.inject(DestroyRef));
     component.id = 'client';
   });
 
@@ -45,6 +46,9 @@ describe('MyNotesComponent', () => {
 @Component({ selector: 'app-loader-on-waves', template: '' })
 class LoaderStubComponent {}
 
+@Component({ selector: 'app-calendar', template: '' })
+class CalendarStubComponent {}
+
 describe('MyNotesComponent template', () => {
   it('renders a visit without a price and keeps the review action for the next visit', async () => {
     const visit = {
@@ -65,7 +69,7 @@ describe('MyNotesComponent template', () => {
     ];
     TestBed.configureTestingModule({
       imports: [CommonModule],
-      declarations: [MyNotesComponent, LoaderStubComponent],
+      declarations: [MyNotesComponent, LoaderStubComponent, CalendarStubComponent],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'client' }) } } },
         { provide: Router, useValue: {} },
@@ -74,7 +78,10 @@ describe('MyNotesComponent template', () => {
       ],
     });
     TestBed.overrideComponent(MyNotesComponent, {
-      set: { providers: [{ provide: RecordService, useValue: { getUserRecords: () => of(visits) } }] },
+      set: { providers: [
+        { provide: RecordService, useValue: { getUserRecords: () => of(visits) } },
+        { provide: ScheduleService, useValue: {} },
+      ] },
     });
     await TestBed.compileComponents();
 

@@ -5,6 +5,7 @@ import { INote } from "../records/IViewRecordUser";
 import { IRecordLocation } from "../../classes/records/recordLocation";
 import { CouponSnapshot } from "../promo/welcome-coupon";
 import { ReviewRewardBookingSnapshot } from '../promo/review-rewards';
+import { IPendingReschedule } from '../records/IPendingReschedule';
 
 export interface VisitPayment {
   kind: 'giveaway_prize' | 'promo_seat' | 'welcome' | 'legacy_coupon' | 'master_discount' | 'review_reward';
@@ -49,4 +50,6 @@ export interface IViewScheduleBA extends INote{
   notificationId?: string;
   /** Локация брони (RecordLocationView). Для разъездной — адрес выезда клиента. */
   location?: IRecordLocation | null;
+  /** Клиент просит другое время, мастер ещё не ответил. */
+  pendingReschedule?: IPendingReschedule | null;
 }

@@ -64,9 +64,29 @@ export class RecordService {
     return this.http.post<IResponse>(`${this.url}confirm-record/${id}`, record, {headers});
   }
 
-  /** Перенос записи мастером. Уведомление клиенту собирает сервер тем же контуром, что подтверждение. */
+  /**
+   * Перенос мастером: слот меняется сразу, клиенту уходит уведомление.
+   * Просьба клиента ждёт подтверждения мастера — отдельные ручки ниже.
+   */
   rescheduleRecord(profileId: string, body: { recordId: string; dayId: string; start: string }) {
     return this.http.post<IResponse>(`${this.url}reschedule/${profileId}`, body, { headers: this.authHeaders() });
+  }
+
+  /** Клиент просит другое время. Визит остаётся на месте, пока мастер не подтвердит. */
+  createRescheduleRequest(clientProfileId: string, body: { recordId: string; dayId: string; start: string }) {
+    return this.http.post<IResponse>(`${this.url}reschedule-requests/${clientProfileId}`, body, { headers: this.authHeaders() });
+  }
+
+  confirmRescheduleRequest(masterProfileId: string, requestId: string) {
+    return this.http.post<IResponse>(`${this.url}reschedule-requests/${masterProfileId}/confirm`, { requestId }, { headers: this.authHeaders() });
+  }
+
+  rejectRescheduleRequest(masterProfileId: string, requestId: string) {
+    return this.http.post<IResponse>(`${this.url}reschedule-requests/${masterProfileId}/reject`, { requestId }, { headers: this.authHeaders() });
+  }
+
+  cancelRescheduleRequest(clientProfileId: string, requestId: string) {
+    return this.http.post<IResponse>(`${this.url}reschedule-requests/${clientProfileId}/cancel`, { requestId }, { headers: this.authHeaders() });
   }
 
   getUserRecords(id: string, date: string){

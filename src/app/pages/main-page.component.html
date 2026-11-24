@@ -128,7 +128,7 @@
                     <a class="hs-card-offer" [routerLink]="offer.path"
                        [class.hs-card-offer--giveaway]="offer.sourceType === 'giveaway'"
                        (click)="$event.stopPropagation()">
-                      <span class="hs-card-offer__badge">{{ offer.badge }}</span>
+                      <span class="hs-card-offer__badge" [class.hs-card-offer__badge--deal]="offer.sourceType !== 'giveaway'">{{ offer.badge }}</span>
                       <span class="hs-card-offer__title">{{ offer.title }}</span>
                       <small *ngIf="offer.statusText">{{ offer.statusText }}</small>
                     </a>

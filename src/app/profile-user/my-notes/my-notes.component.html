@@ -247,11 +247,19 @@
         </section>
         <!-- Способы связи Start -->
         <!--        <div class="around_1024-beetween_large  wrap" *ngIf="record.isCanCancel">-->
+        <div class="reschedule-ask" *ngIf="record.pendingReschedule as pending">
+          <p>Ждём подтверждения мастера: {{ pendingWhen(pending) }}</p>
+          <button type="button" class="btn-transparent" (click)="keepCurrentTime(record)">Оставить как есть</button>
+        </div>
         <div class="around_1024-beetween_large  wrap">
           <div class="btn-transparent stl-cancel cont-horiz-start" (click)="cancel(record)"
             *ngIf="getStatusDone(record)">
             <b>Отменить</b>
           </div>
+          <button type="button" class="btn-transparent reschedule-open" *ngIf="canAskReschedule(record)"
+            (click)="openReschedule(record)">
+            <b>Перенести</b>
+          </button>
           <div class="cont-horiz wrap" style="font-size: 0.9rem;" *ngIf="getStatusDone(record)">
             <div class="cont-horiz-around" style="margin-bottom: 20px; width:210px">
               <a href="{{'tel:+' + record.businessProfile.phone }}" class="cont-vert types_of_communication_txt"
@@ -339,3 +347,32 @@
             <app-loader-on-waves></app-loader-on-waves>
      </ng-template>
 </div>
+<ng-template #rescheduleModal>
+  <div class="client-reschedule" *ngIf="rescheduleRecord as record" role="dialog" aria-labelledby="client-reschedule-title">
+    <button type="button" class="client-reschedule__close" (click)="closeReschedule()" aria-label="Закрыть"></button>
+    <h2 id="client-reschedule-title">Перенести запись</h2>
+    <p class="client-reschedule__hint">Выберите свободный день и время. Мастер получит уведомление и подтвердит перенос.</p>
+    <app-calendar
+      (onDate)="onRescheduleDate($event)"
+      [type]="'User'"
+      [today]="record.start ? toLocale(record.start) : null"
+      [serviceId]="record.services?.[0]?.id || null"
+      [duration]="record.duration"
+      [pointId]="reschedulePointId(record)"
+      [exceptRecordId]="record.id"
+      [userId]="record.businessProfile.id || null">
+    </app-calendar>
+    <div class="client-reschedule__slots">
+      <button type="button" class="client-reschedule__slot" *ngFor="let slot of rescheduleSlots"
+        [class.client-reschedule__slot--on]="slot.isChoose" (click)="chooseRescheduleSlot(slot)">
+        {{ slot.start }}
+      </button>
+    </div>
+    <p *ngIf="rescheduleSlotsError">{{ rescheduleSlotsError }}</p>
+    <p class="client-reschedule__error" *ngIf="rescheduleError" role="alert">{{ rescheduleError }}</p>
+    <button type="button" class="btn-green client-reschedule__submit" [disabled]="!rescheduleChoice || rescheduleSaving"
+      (click)="submitReschedule()">
+      {{ rescheduleSaving ? 'Отправляем…' : 'Попросить это время' }}
+    </button>
+  </div>
+</ng-template>

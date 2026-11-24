@@ -425,12 +425,26 @@ $cta-shadow: 0 10px 22px rgba(13, 148, 160, 0.28);
   small { color: $muted; }
 }
 .hs-card-offer__badge { color: $green-basic; font-size: 12px; font-weight: 800; }
+// Короткий бейдж выгоды — как publication__badge на компактной карточке.
+.hs-card-offer__badge--deal {
+  display: inline-block;
+  margin: 0 0 2px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: #f65359;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 850;
+  line-height: 1.15;
+  transform: rotate(-2deg);
+}
 .hs-card-offer__title { font-weight: 700; }
 .hs-card-offer--giveaway .hs-card-offer__badge {
   padding: 2px 6px;
   border-radius: 6px;
   background: $green-dark;
   color: #fff;
+  transform: none;
 }
 .hs-card__band {
   position: relative;

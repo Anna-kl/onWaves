@@ -28,6 +28,7 @@ import { Renderer2 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { IChooseDayOfCalendar } from '../../../DTO/views/calendar/IChooseDayOfCalendar';
+import { IPendingReschedule } from '../../../DTO/views/records/IPendingReschedule';
 import { formatAmount, formatRub } from 'src/helpers/common/welcome-coupon';
 import { InsertPinCodeComponent } from 'src/app/components/modals/insert-pin-code/insert-pin-code.component';
 import { MessageNotificationService } from 'src/services/notification.service';
@@ -453,6 +454,52 @@ getAllTimeWorking(time: number) {
   ngOnDestroy(): void {
     this.unsubsribe$?.unsubscribe();
     this.dismissReschedule();
+  }
+
+  pendingWhen(pending: IPendingReschedule | null | undefined): string {
+    if (!pending?.proposed?.date || !pending.proposed.start) {
+      return '';
+    }
+    const [year, month, day] = pending.proposed.date.split('-').map(Number);
+    const [hour, minute] = pending.proposed.start.split(':').map(Number);
+    const when = new Date(year, (month || 1) - 1, day || 1, hour || 0, minute || 0);
+    return when.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  }
+
+  confirmClientMove(sch: IViewScheduleBA, event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    const requestId = sch.pendingReschedule?.requestId;
+    if (!requestId || !this.profileId) {
+      return;
+    }
+    this._apiRecord.confirmRescheduleRequest(this.profileId, requestId).pipe(take(1)).subscribe(res => {
+      if (res.code !== 200) {
+        this.messageService.add({ severity: 'error', summary: res.message || 'Не удалось подтвердить перенос', life: 5000 });
+        return;
+      }
+      sch.pendingReschedule = null;
+      this.getListSchedule();
+      this._events.refreshCalendar();
+      this.messageService.add({ severity: 'success', summary: 'Перенос подтверждён', detail: 'Клиенту отправили уведомление', life: 5000 });
+    });
+  }
+
+  keepClientTime(sch: IViewScheduleBA, event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    const requestId = sch.pendingReschedule?.requestId;
+    if (!requestId || !this.profileId) {
+      return;
+    }
+    this._apiRecord.rejectRescheduleRequest(this.profileId, requestId).pipe(take(1)).subscribe(res => {
+      if (res.code !== 200) {
+        this.messageService.add({ severity: 'error', summary: res.message || 'Не удалось оставить прежнее время', life: 5000 });
+        return;
+      }
+      sch.pendingReschedule = null;
+      this.messageService.add({ severity: 'success', summary: 'Оставили прежнее время', detail: 'Клиенту отправили уведомление', life: 5000 });
+    });
   }
 
   /** Живую запись с длительностью можно перенести на свободный слот. */
