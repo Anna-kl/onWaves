@@ -204,7 +204,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
 
   get promoApplies(): boolean {
     const q = this.promoQuote;
-    return !!q && (q.status === 'available' || q.status === 'login_required') && q.promoDiscount > 0;
+    return !!q && (q.status === 'available' || q.status === 'login_required')
+      && (q.promoDiscount > 0 || (q.benefitKind === 1 && q.couponDiscount > 0));
   }
 
   /** Итог с акцией. Снятый купон возвращается в цену: сервер считал её с купоном. */
@@ -212,6 +213,9 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     const q = this.promoQuote;
     if (!q || !this.promoApplies) {
       return null;
+    }
+    if (q.benefitKind === 1) {
+      return { list: q.recordAmount, pay: q.payableAmount };
     }
     const pay = q.payableAmount + (this.welcomeApplies ? 0 : q.couponDiscount);
     return { list: q.recordAmount, pay };
@@ -225,8 +229,10 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       return null;
     }
     const coupon = this.welcomeApplies ? q.couponDiscount : 0;
-    const parts = [`${formatRub(q.recordAmount)} − ${formatRub(q.promoDiscount)} (скидка OnWaves)`];
-    if (coupon > 0) {
+    const parts = q.benefitKind === 1
+      ? [`${formatRub(q.recordAmount)} − ${formatRub(q.couponDiscount)} (купон на услуги мастера)`]
+      : [`${formatRub(q.recordAmount)} − ${formatRub(q.promoDiscount)} (скидка OnWaves)`];
+    if (q.benefitKind !== 1 && coupon > 0) {
       parts.push(`− ${formatRub(coupon)} (купон)`);
     }
     return { path: promoTermsPath(slug), text: `${parts.join(' ')} = ${formatRub(this.promoTotal?.pay ?? 0)}` };

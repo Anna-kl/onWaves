@@ -71,7 +71,9 @@ export function bookingPrice(
   services: subGroup[], quote: WelcomeQuote | null, promo: PromoSeatQuote | null,
   applyCoupon = true, slug?: string | null,
 ): BookingPrice {
-  const hasPromo = !!promo && ['available', 'login_required'].includes(promo.status) && promo.promoDiscount > 0;
+  const masterCoupon = promo?.benefitKind === 1 && promo.couponDiscount > 0;
+  const hasPromo = !!promo && ['available', 'login_required'].includes(promo.status)
+    && (promo.promoDiscount > 0 || !!masterCoupon);
   // Ответ акции включает её собственный расчёт купона. Не смешиваем его с параллельным quote.
   const couponQuote = promo && promo.status !== 'none' ? promo.coupon : quote;
   const historicalPreview = hasPromo && !couponQuote?.policyId && couponQuote?.couponStatus === 'login_required';
@@ -83,7 +85,7 @@ export function bookingPrice(
   const original = hasPromo ? promo!.recordAmount : pricedQuote?.originalAmount ?? getPrice(services)[0];
   const masterDiscount = pricedQuote ? Math.max(0, pricedQuote.originalAmount - pricedQuote.payableAmount - quotedCoupon) : 0;
   const payable = hasPromo
-    ? promo!.payableAmount + (coupon > 0 ? 0 : promo!.couponDiscount)
+    ? promo!.payableAmount + (masterCoupon || coupon > 0 ? 0 : promo!.couponDiscount)
     : pricedQuote ? pricedQuote.payableAmount + (applyCoupon ? 0 : quotedCoupon) : original;
   const fixed = !!couponQuote?.policyId || couponQuote?.amountMode === 'fixed' || promo?.coupon?.amountMode === 'fixed';
   return {
@@ -107,7 +109,7 @@ export function bookingPrice(
       && couponQuote.couponStatus !== 'none' ? welcomeReasonText(couponQuote.reason) : null,
     termsPath: hasPromo && slug && !promo?.exclusive ? promoTermsPath(slug) : coupon > 0 && !couponQuote?.policyId ? '/static/kupon' : null,
     // Quote не содержит процент: не подменяем условия акции фиксированными 20/50 %.
-    promoLabel: hasPromo ? 'Скидка по акции' : null,
+    promoLabel: hasPromo ? (masterCoupon ? 'Купон мастера' : 'Скидка по акции') : null,
     couponLabel: fixed && coupon > 0 ? `Купон OnWaves ${formatRub(hasPromo ? promo!.couponDiscount : coupon)}` : null,
     totalLabel: fixed ? 'Вы платите' : null,
     pendingNote: fixed ? 'Сумма действует при выполнении условий. Вход сам по себе место не резервирует.' : null,

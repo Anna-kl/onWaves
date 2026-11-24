@@ -12,7 +12,9 @@ export function profilePromoOffer(state: PromoSeatState): ILandingOffer {
 }
 
 export function profilePromoShortNote(state: PromoSeatState): string {
-  return state.excludeWelcomeCoupon ? 'с купоном не суммируется' : '';
+  return state.excludeWelcomeCoupon
+    ? 'с приветственным купоном не суммируется, купон за отзыв можно'
+    : '';
 }
 
 export function profilePromoServiceName(name: string): string {

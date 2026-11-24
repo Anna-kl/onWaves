@@ -59,6 +59,11 @@ export interface PromoSeatState {
   excludeWelcomeCoupon?: boolean;
   singlePromoService?: boolean;
   termsNote?: string | null;
+  fixedDiscountRub?: number | null;
+  minListAmountRub?: number | null;
+  /** 0 — скидка на услугу, 1 — купон только на услуги этого мастера. */
+  benefitKind?: number;
+  couponAmountRub?: number | null;
   endsAt: string;
   visitDeadline: string;
   heroOfferId?: string | null;
@@ -91,5 +96,7 @@ export interface PromoSeatQuote {
   couponDiscount: number;
   recordAmount: number;
   payableAmount: number;
+  /** 0 — скидка на услугу, 1 — купон только на услуги этого мастера. */
+  benefitKind?: number;
   coupon: WelcomeQuote;
 }
