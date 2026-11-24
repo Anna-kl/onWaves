@@ -61,11 +61,11 @@
   </section>
 
   <app-promotion-publications placement="home_featured"></app-promotion-publications>
-  <app-giveaway-banner *ngIf="giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  <app-giveaway-banner *ngIf="!(hasPublicationFeatured$ | async) && giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
 
   <app-promotion-publications placement="home"></app-promotion-publications>
 
-  <app-giveaway-banner *ngIf="giveaway.value && !giveaway.value.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  <app-giveaway-banner *ngIf="!(hasPublicationFeatured$ | async) && giveaway.value && !giveaway.value.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
 
   <app-rubric-menu *ngIf="isRubricOpen" [isOpen]="isRubricOpen" (setCategory)="setCategory($event)"></app-rubric-menu>
 

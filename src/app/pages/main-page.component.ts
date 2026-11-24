@@ -113,6 +113,11 @@ export class MainPageComponent implements OnInit, AfterViewInit {
     this.isBrowser = isPlatformBrowser(platformId);
   }
 
+  /** Закреплённый пост розыгрыша уступает публикации home_featured. */
+  readonly hasPublicationFeatured$ = (this.publications?.state$ ?? of<PublicationBatch>({ items: [], managedSources: [] })).pipe(
+    map(state => state.items.some(item => item.content.placements.includes('home_featured'))),
+  );
+
   ngOnInit(): void {
     this.dictionary.getMainCategories().pipe(take(1)).subscribe(result => {
       this.categories = result;
