@@ -29,6 +29,25 @@ describe('Шаблон публикации без веток по мастер�
     expect(f.nativeElement.querySelector('img')).toBeNull();expect(f.nativeElement.textContent).toContain('Новая программа');
     expect(f.nativeElement.querySelector('.publication__button')).toBeNull();
   });
+  it('на профиле оставляет совместную акцию в верхнем блоке, а отдельную акцию перед прайсом', () => {
+    const shared = publication();
+    const servicesOnly = publication();
+    servicesOnly.id = 'services-only';
+    servicesOnly.content.placements = ['services'];
+    state.next({ items: [shared, servicesOnly], managedSources: [] });
+
+    const profile = create();
+    const services = create();
+    services.componentInstance.placement = 'services';
+    services.componentInstance.hideProfileDuplicates = true;
+    profile.detectChanges();
+    services.detectChanges();
+
+    expect(profile.nativeElement.querySelectorAll('article').length).toBe(1);
+    expect(profile.nativeElement.querySelector('article').id).toBe('publication-p');
+    expect(services.nativeElement.querySelectorAll('article').length).toBe(1);
+    expect(services.nativeElement.querySelector('article').id).toBe('publication-services-only');
+  });
   it('компактная карточка даёт отдельную ссылку на соответствующую публикацию',()=>{
     const f=create();f.componentInstance.placement='home_master_card';f.detectChanges();
     expect(f.nativeElement.querySelector('article')).not.toBeNull();expect(f.nativeElement.querySelector('a')?.getAttribute('href')).toBe('/static/promotions/p');

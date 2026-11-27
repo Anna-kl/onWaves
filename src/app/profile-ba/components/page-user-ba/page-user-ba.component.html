@@ -1,5 +1,5 @@
 <app-promotion-publications [masterId]="id" placement="coupon_popup" [popupAllowed]="promotionPopupAllowed" (choose)="onWelcomeChoose()" (closed)="onPromotionPopupClosed()"></app-promotion-publications>
-<app-promotion-publications [masterId]="id" placement="services"></app-promotion-publications>
+<app-promotion-publications [masterId]="id" placement="services" [hideProfileDuplicates]="true"></app-promotion-publications>
 
 <app-albums-show [isEdit]=false [profileId]="id" [canBook]="canBook"></app-albums-show>
 <div #servicesAnchor></div>

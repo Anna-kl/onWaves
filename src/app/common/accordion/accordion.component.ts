@@ -261,7 +261,10 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
     const step = svc.isTimeUnlimited ? 'confirm-record'
       : svc.paymentForType === PaymentForType.ForHour ? 'choose-service' : 'choose-date';
     this._route.navigate(['/', slug, step], {
-      queryParams: { serviceId: svc.id },
+      queryParams: {
+        serviceId: svc.id,
+        promoCampaign: this._activateRoute.snapshot.queryParamMap.get('promoCampaign'),
+      },
     });
   }
 

@@ -9,6 +9,8 @@ import { PromoActionKind } from '../DTO/enums/promoActionKind';
 import { IPromoAction } from '../DTO/views/landing/IPromoAction';
 import { ILandingOffer } from '../DTO/views/landing/ILandingOffer';
 
+const PUBLICATION_LIMIT = 20;
+
 @Component({selector:'app-promotion-publications',standalone:true,
   imports:[CommonModule,RouterModule,CommonComponentsModule,GiveawayFeaturedPostComponent],
   templateUrl:'./promotion-publications.component.html',styleUrls:['./promotion-publications.component.scss']})
@@ -18,6 +20,7 @@ export class PromotionPublicationsComponent {
   @Input() popupAllowed=false;
   @Input() handleActions=false;
   @Input() publicationId:string|null=null;
+  @Input() hideProfileDuplicates = false;
   @Output() choose=new EventEmitter<void>();
   @Output() closed=new EventEmitter<void>();
   @Output() actionClick=new EventEmitter<{offer:ILandingOffer;action:IPromoAction}>();
@@ -27,11 +30,22 @@ export class PromotionPublicationsComponent {
   videoErrors=new Set<string>();
   constructor(private publications:PromotionPublicationsService){}
   get compact():boolean{return this.placement==='home_master_card'||this.placement==='catalog_master_card';}
-  items(state:PublicationBatch):PromotionPublication[] {
-    if(this.placement==='terms'?!this.publicationId:!['home_featured','home','conditions'].includes(this.placement)&&!this.masterId)return [];
-    return state.items.filter(p=>p.content?.schemaVersion===1&&(this.placement==='conditions'?p.sourceType.startsWith('welcome_'):this.placement==='terms'||p.content.placements.includes(this.placement))
-      &&(!this.masterId||p.masterId===this.masterId)&&(!this.publicationId||p.id===this.publicationId)
-      && (this.placement!=='coupon_popup'||this.popupAllowed&&p.canBook)).slice(0,this.placement==='home_featured'?1:20);
+  items(state: PublicationBatch): PromotionPublication[] {
+    const profileIds = this.hideProfileDuplicates
+      ? new Set(this.matchingItems(state, 'profile').slice(0, PUBLICATION_LIMIT).map(p => p.id))
+      : null;
+    return this.matchingItems(state, this.placement)
+      .filter(p => !profileIds?.has(p.id))
+      .slice(0, this.placement === 'home_featured' ? 1 : PUBLICATION_LIMIT);
+  }
+
+  private matchingItems(state: PublicationBatch, placement: string): PromotionPublication[] {
+    if (placement === 'terms' ? !this.publicationId : !['home_featured', 'home', 'conditions'].includes(placement) && !this.masterId) return [];
+    return state.items.filter(p => p.content?.schemaVersion === 1
+      && (placement === 'conditions' ? p.sourceType.startsWith('welcome_') : placement === 'terms' || p.content.placements.includes(placement))
+      && (!this.masterId || p.masterId === this.masterId)
+      && (!this.publicationId || p.id === this.publicationId)
+      && (placement !== 'coupon_popup' || this.popupAllowed && p.canBook));
   }
   chooseDefault(event:Event):void {
     if(this.placement==='coupon_popup'){event.preventDefault();this.choose.emit();this.closed.emit();}

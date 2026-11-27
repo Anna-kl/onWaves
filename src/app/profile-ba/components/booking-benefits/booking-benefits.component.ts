@@ -26,6 +26,7 @@ export class BookingBenefitsComponent implements OnChanges {
   @Input() dayId: string | null = null;
   @Input() awardId: string | null = null;
   @Input() couponOnly = false;
+  @Input() promoCampaign: string | null = null;
   @Output() priceChange = new EventEmitter<BookingPrice | null>();
   price: BookingPrice | null = null;
   notice: string | null = null;
@@ -45,6 +46,7 @@ export class BookingBenefitsComponent implements OnChanges {
     if (!isPlatformBrowser(this.platform) || !this.masterId || !ids.length) return;
     const masterId = this.masterId;
     const { awardId, couponOnly, dayId, services, slug } = this;
+    const campaign = couponOnly ? null : this.promoCampaign;
     this.request = this.store.select(selectProfileMainClient).pipe(
       map(profile => this.welcome.isLoggedIn ? profile?.id ?? null : null),
       distinctUntilChanged(),
@@ -60,9 +62,10 @@ export class BookingBenefitsComponent implements OnChanges {
             return !this.notice && load.value ? bookingPrizePrice(load.value) : null;
           }))
           : forkJoin({
-            welcome: this.welcome.quote(masterId, ids, clientId),
-            promo: couponOnly ? of(null) : this.promos.quoteForBooking(masterId, ids, clientId, dayId),
-          }).pipe(map(({ welcome, promo }) => bookingPrice(services, welcome, promo, true, slug)))),
+            welcome: campaign ? of(null) : this.welcome.quote(masterId, ids, clientId),
+            promo: couponOnly ? of(null) : this.promos.quoteForBooking(masterId, ids, clientId, dayId, campaign),
+          }).pipe(map(({ welcome, promo }) => bookingPrice(services, welcome,
+            !campaign || promo?.campaignCode === campaign ? promo : null, true, slug)))),
         catchError(() => of(null)),
       )),
       takeUntilDestroyed(this.destroyRef),

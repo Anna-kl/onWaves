@@ -98,6 +98,10 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     return resolveAvatarUrl(this.businessProfile?.avatarUrl);
   }
 
+  get promoCampaign(): string | null {
+    return this._activateRoute.snapshot.queryParamMap.get('promoCampaign');
+  }
+
   showError() {
     this.messageService.add({severity:'error', summary: 'Ошибка',
       detail: 'Услуги не выбраны', life:5000});
@@ -410,7 +414,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     if (hours.length) query['hours'] = hours.join(',');
     const point = this.bookingPointId();
     if (point) query['point'] = point;
-    const campaign = this._activateRoute.snapshot.queryParamMap.get('promoCampaign');
+    const campaign = this.promoCampaign;
     if (campaign) query['promoCampaign'] = campaign;
     if (this.offerServiceIds?.size) query['offerServices'] = [...this.offerServiceIds].join(',');
     return query;
