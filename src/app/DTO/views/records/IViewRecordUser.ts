@@ -38,6 +38,7 @@ export interface IViewRecordUser extends INote{
 
 export interface INote {
   status: RecordStatus;
+  canCancelAfterAutoCompletion?: boolean;
   start: Date|null;
   duration: number;
   services: subGroup[];

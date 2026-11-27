@@ -32,3 +32,7 @@ export function getColorLine(sch: INote){
         || sch.status === RecordStatus.Success);
 
   }
+
+export function canCancelRecord(record: INote): boolean {
+  return getStatusDone(record) || record.status === RecordStatus.Success && record.canCancelAfterAutoCompletion === true;
+}

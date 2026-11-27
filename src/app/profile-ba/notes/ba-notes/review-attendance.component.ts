@@ -45,6 +45,7 @@ import { reviewError, VerifiedReviewsService } from 'src/services/verified-revie
 })
 export class ReviewAttendanceComponent implements OnChanges {
   @Input() recordId!: string;
+  @Input() masterProfileId?: string;
   @Output() attendanceSaved = new EventEmitter<void>();
   state: ReviewAttendance | null = null;
   decision: boolean | null = null;
@@ -64,7 +65,7 @@ export class ReviewAttendanceComponent implements OnChanges {
     this.error = '';
     this.saved = false;
     if (!this.recordId) return;
-    this.load = this.api.attendance(this.recordId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.load = this.api.attendance(this.recordId, this.masterProfileId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: state => this.state = state,
       error: error => this.error = reviewError(error, 'Не удалось загрузить состояние визита.'),
     });
@@ -76,7 +77,7 @@ export class ReviewAttendanceComponent implements OnChanges {
     if (attended === null || this.saving) return;
     this.saving = true;
     this.error = '';
-    this.api.decideAttendance(this.recordId, attended, reason).pipe(
+    this.api.decideAttendance(this.recordId, attended, reason, this.masterProfileId).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.saving = false),
     ).subscribe({

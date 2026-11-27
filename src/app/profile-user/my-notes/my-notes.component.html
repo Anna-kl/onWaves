@@ -252,10 +252,11 @@
           <button type="button" class="btn-transparent" (click)="keepCurrentTime(record)">Оставить как есть</button>
         </div>
         <div class="around_1024-beetween_large  wrap">
-          <div class="btn-transparent stl-cancel cont-horiz-start" (click)="cancel(record)"
-            *ngIf="getStatusDone(record)">
-            <b>Отменить</b>
-          </div>
+          <button type="button" class="btn-transparent stl-cancel cont-horiz-start" (click)="cancel(record)"
+            *ngIf="canCancelRecord(record)">
+            <b>Отменить запись</b>
+          </button>
+          <p role="alert" *ngIf="cancelError[record.id] as message">{{ message }}</p>
           <button type="button" class="btn-transparent reschedule-open" *ngIf="canAskReschedule(record)"
             (click)="openReschedule(record)">
             <b>Перенести</b>

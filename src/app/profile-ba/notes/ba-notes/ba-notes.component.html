@@ -29,7 +29,8 @@
 <ng-template #reviewAttendance let-record>
   <app-review-attendance *ngIf="opened[record.recordId] && (record.status === RecordStatus.Success ||
     record.status === RecordStatus.Pending || record.status === RecordStatus.InWork)"
-    [recordId]="record.recordId" (attendanceSaved)="getListSchedule()"></app-review-attendance>
+    [recordId]="record.recordId" [masterProfileId]="profileId"
+    (attendanceSaved)="getListSchedule()"></app-review-attendance>
 </ng-template>
 
 <ng-template #timeModal let-modal>
@@ -349,9 +350,10 @@
         <!-- Способы связи -->
         <div class="around_1024-beetween_large сommunication" style="padding: 0px 1em;">
           <div class="cont-horiz-start btns-actions">
-            <div *ngIf="getStatusDone(sch)" (click)="confirmRecord(sch, 2)" class="stl-cancel">
-              <b>Отменить</b>
-            </div>
+            <button type="button" *ngIf="canCancelRecord(sch)" (click)="confirmRecord(sch, 2)" class="stl-cancel">
+              <b>Отменить запись</b>
+            </button>
+            <p role="alert" *ngIf="cancelErrors[sch.recordId] as message">{{ message }}</p>
             <div class="reschedule-ask" *ngIf="sch.pendingReschedule as asked">
               <p>Клиент просит {{ pendingWhen(asked) }}</p>
               <button type="button" class="btn-reschedule" (click)="confirmClientMove(sch, $event)">Подтвердить перенос</button>
@@ -757,9 +759,10 @@
           <!-- Способы оплаты: End -->
           <!-- Способы связи -->
           <div class="cont-horiz-around w100 margin-top-bottom20 wrap">
-            <div *ngIf="getStatusDone(sch)" (click)="confirmRecord(sch, 2)" class="stl-cancel">
-              <b>Отменить</b>
-            </div>
+            <button type="button" *ngIf="canCancelRecord(sch)" (click)="confirmRecord(sch, 2)" class="stl-cancel">
+              <b>Отменить запись</b>
+            </button>
+            <p role="alert" *ngIf="cancelErrors[sch.recordId] as message">{{ message }}</p>
             <div *ngIf="getStatusConfirm(sch)" (click)="confirmRecord(sch, 1)" class="btn-green сonfirm_stl">
               <b>Подтвердить</b>
             </div>

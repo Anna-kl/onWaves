@@ -54,7 +54,10 @@
 
 .stl-cancel {
   color: $color-error;
-  border: 0px solid $color-error;
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 0 0.5rem;
   max-width: 240px;
   display: flex;
   align-items: center;

@@ -19,7 +19,7 @@ import {stringToTime} from "../../../helpers/dateUtils/dateUtils";
 
 import { formatRecordedServicePrice, formatRecordedVisitPrice } from 'src/helpers/common/price.helpers';
 import { formatAmount, formatRub } from 'src/helpers/common/welcome-coupon';
-import { getColorLine, getStatusDone } from 'src/helpers/constant/notes';
+import { canCancelRecord, getColorLine, getStatusDone } from 'src/helpers/constant/notes';
 import { ReviewEligibility } from 'src/app/DTO/views/rating/verified-review';
 import { reviewError, VerifiedReviewsService } from 'src/services/verified-reviews.service';
 import { ScheduleService } from 'src/services/schedule.service';
@@ -49,6 +49,8 @@ export class MyNotesComponent implements OnInit {
   records$: Observable<IViewRecordUser[] | null> | null = null;
   recordsLoadError = '';
   reviewActions: { [recordId: string]: ReviewState | undefined } = {};
+  cancelError: Record<string, string | undefined> = {};
+  protected readonly canCancelRecord = canCancelRecord;
   sale: number = 0;
   @ViewChild('rescheduleModal') rescheduleModal!: TemplateRef<unknown>;
   rescheduleRecord: IViewRecordUser | null = null;
@@ -280,15 +282,22 @@ export class MyNotesComponent implements OnInit {
   }
 
   cancel(record: IViewRecordUser) {
-    if (this.id){
+    if (!this.id || !canCancelRecord(record)) return;
+    delete this.cancelError[record.id];
     this._apiRecords.confirmRecord(this.id,
-      {status: RecordStatus.Canceled, id: record.id} as ISendRecord).subscribe(
-        result => {
-          if (result.code === 200){
-              record.status = RecordStatus.Canceled;
+      {status: RecordStatus.Canceled, id: record.id} as ISendRecord)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          if (result.code === 200) {
+            record.status = RecordStatus.Canceled;
+            void this.getListRecords();
+          } else {
+            this.cancelError[record.id] = result.message || 'Не удалось отменить запись.';
           }
-        });
-    }
+        },
+        error: () => { this.cancelError[record.id] = 'Не удалось отменить запись.'; },
+      });
   }
 
   addReview(record: IViewRecordUser) {

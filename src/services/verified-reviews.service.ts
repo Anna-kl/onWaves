@@ -24,12 +24,14 @@ export class VerifiedReviewsService {
     return this.http.post(this.base + 'records/' + recordId + '/review-attendance/request', {}, this.auth());
   }
 
-  attendance(recordId: string): Observable<ReviewAttendance> {
-    return this.http.get<ReviewAttendance>(this.base + 'records/' + recordId + '/review-attendance', this.auth());
+  attendance(recordId: string, masterProfileId?: string): Observable<ReviewAttendance> {
+    return this.http.get<ReviewAttendance>(this.base + 'records/' + recordId + '/review-attendance',
+      { ...this.auth(), params: masterProfileId ? { masterProfileId } : {} });
   }
 
-  decideAttendance(recordId: string, attended: boolean, reason: string): Observable<unknown> {
-    return this.http.post(this.base + 'records/' + recordId + '/review-attendance/decision', { attended, reason }, this.auth());
+  decideAttendance(recordId: string, attended: boolean, reason: string, masterProfileId?: string): Observable<unknown> {
+    return this.http.post(this.base + 'records/' + recordId + '/review-attendance/decision', { attended, reason },
+      { ...this.auth(), params: masterProfileId ? { masterProfileId } : {} });
   }
 
   attendanceRequests() {

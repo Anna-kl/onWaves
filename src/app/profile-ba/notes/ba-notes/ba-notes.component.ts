@@ -23,7 +23,7 @@ import {IViewBusinessProfile} from "../../../DTO/views/business/IViewBussinessPr
 import {PaymentMethodType} from "../../../DTO/enums/paymentMethodType";
 
 import { formatRecordedServicePrice, formatRecordedVisitPrice } from 'src/helpers/common/price.helpers';
-import { getColorLine, getStatusDone } from 'src/helpers/constant/notes';
+import { canCancelRecord, getColorLine, getStatusDone } from 'src/helpers/constant/notes';
 import { Renderer2 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
@@ -255,7 +255,7 @@ getAllTimeWorking(time: number) {
   canceledLoadError = false;
   // private profileSubscribe: Subscription|null = null;
   private profile: IViewBusinessProfile | null  = null;
-  private profileId: string = '';
+  protected profileId = '';
   private unsubsribe$: Subscription|null = null;
   constructor(private _apiSchedule: ScheduleService,
               private _events: NotesService,
@@ -313,23 +313,27 @@ getAllTimeWorking(time: number) {
    }
 
   async confirmRecord(sch: IViewScheduleBA, status: RecordStatus) {
-    // if (sch.status === RecordStatus.Created || sch.status === RecordStatus.Canceled) {
-    if (this.profile){
-      const send = {id: sch.recordId, status} as ISendRecord;
-      this._apiRecord.confirmRecord(this.profile?.id!, send).subscribe(
-        res => {
-          if (res.code === 200) {
-            sch.status = status;
+    if (!this.profile || status === RecordStatus.Canceled && !canCancelRecord(sch)) return;
+    delete this.cancelErrors[sch.recordId];
+    const send = {id: sch.recordId, status} as ISendRecord;
+    this._apiRecord.confirmRecord(this.profile.id!, send).pipe(take(1)).subscribe({
+      next: res => {
+        if (res.code === 200) {
+          sch.status = status;
+          if (status === RecordStatus.Canceled) {
+            this.getListSchedule();
+            this.getListScheduleCanceled();
           }
-            if (sch.status === RecordStatus.Canceled){
-                this.getListSchedule();
-                this.getListScheduleCanceled();
-            }
-        });
-
-      }
-    // await this.getListSchedule();
+        } else {
+          this.cancelErrors[sch.recordId] = res.message || 'Не удалось обновить запись.';
+        }
+      },
+      error: () => { this.cancelErrors[sch.recordId] = 'Не удалось обновить запись.'; },
+    });
   }
+
+  protected readonly canCancelRecord = canCancelRecord;
+  cancelErrors: Record<string, string | undefined> = {};
 
   getStatusConfirm(sch: IViewScheduleBA){
     return sch.status === RecordStatus.Created;

@@ -14,9 +14,10 @@ import {IViewDateSchedule} from "../../../DTO/requests/IViewDateSchedule";
 import {ISendRecord} from "../../../DTO/requests/ISendRecord";
 import {generateCalendar, localToUTC} from "../../../../helpers/dateUtils/dateUtils";
 import {NotesService} from "src/app/profile-ba/notes/notes-events.service";
-import {switchMap, tap} from "rxjs";
+import {switchMap, take, tap} from "rxjs";
 import { Location } from '@angular/common';
 import { getPriceString } from 'src/helpers/common/price.helpers';
+import { canCancelRecord } from 'src/helpers/constant/notes';
 
 @Component({
   selector: 'app-confirm-record2',
@@ -26,6 +27,8 @@ import { getPriceString } from 'src/helpers/common/price.helpers';
 })
 export class ConfirmRecord2Component implements OnInit {
   protected readonly getPriceString = getPriceString;
+  protected readonly canCancelRecord = canCancelRecord;
+  cancelErrors: Record<string, string | undefined> = {};
   id: string | null = null;
   today: Date = new Date();
 
@@ -108,21 +111,22 @@ export class ConfirmRecord2Component implements OnInit {
   }
 
   async confirmRecord(sch: IViewScheduleBA, status: RecordStatus) {
-    // if (sch.status === RecordStatus.Created || sch.status === RecordStatus.Canceled) {
-    if (sch.status === RecordStatus.Created || sch.status === RecordStatus.Confirm ) {
-      const send = {id: sch.recordId, status} as ISendRecord;
-      this._apiRecord.confirmRecord(this.id!, send).subscribe(
-        res => {
-          if (res.code === 200) {
-            sch.status = status;
+    if (!this.id || !(status === RecordStatus.Canceled ? canCancelRecord(sch) : this.getStatusConfirm(sch))) return;
+    delete this.cancelErrors[sch.recordId];
+    this._apiRecord.confirmRecord(this.id, {id: sch.recordId, status} as ISendRecord).pipe(take(1)).subscribe({
+      next: res => {
+        if (res.code === 200) {
+          sch.status = status;
+          if (status === RecordStatus.Canceled) {
+            this.schedules = this.schedules.filter(item => item.recordId !== sch.recordId);
+            void this.getListScheduleCanceled();
           }
-        });
-    }
-    if (sch.status === RecordStatus.Canceled){
-      this.schedules = this.schedules.filter(_ => _.recordId === sch.recordId);
-      this.canceled.push(sch);
-    }
-    // await this.getListSchedule();
+        } else {
+          this.cancelErrors[sch.recordId] = res.message || 'Не удалось обновить запись.';
+        }
+      },
+      error: () => { this.cancelErrors[sch.recordId] = 'Не удалось обновить запись.'; },
+    });
   }
 
   getStatusConfirm(sch: IViewScheduleBA){
@@ -147,14 +151,6 @@ export class ConfirmRecord2Component implements OnInit {
       }
     }
     return '#DDE2ED';
-  }
-
-  getStatusDone(sch: IViewScheduleBA){
-    if (sch.status === RecordStatus.Canceled
-    || sch.status === RecordStatus.Success){
-      return false;
-    }
-    return true;
   }
 
   addRecord(){

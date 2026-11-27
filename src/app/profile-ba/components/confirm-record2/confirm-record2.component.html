@@ -209,9 +209,10 @@
         <!-- Способы связи -->
         <div class="around_1024-beetween_large сommunication" >
           <div class="cont-horiz-start w100" style="gap: 10px 10px ; max-width: 600px;">
-            <div *ngIf="getStatusDone(sch)" (click)="confirmRecord(sch, 2)" class="btn-transparent stl-cancel">
-              <b>Отменить</b>
-            </div>
+            <button type="button" *ngIf="canCancelRecord(sch)" (click)="confirmRecord(sch, 2)" class="btn-transparent stl-cancel">
+              <b>Отменить запись</b>
+            </button>
+            <p role="alert" *ngIf="cancelErrors[sch.recordId] as message">{{ message }}</p>
             <div *ngIf="getStatusConfirm(sch)" (click)="confirmRecord(sch, 1)" class="btn-green w100" style="max-width: 320px;">
               <b>Подтвердить</b>
             </div>
@@ -473,9 +474,10 @@
         <!-- Способы оплаты: End -->
         <!-- Способы связи -->
         <div class="cont-horiz-around w100 margin-top-bottom20 wrap">
-          <div *ngIf="getStatusDone(sch)" (click)="confirmRecord(sch, 2)" class="btn-transparent stl-cancel" >
-            <b>Отменить</b>
-          </div>
+          <button type="button" *ngIf="canCancelRecord(sch)" (click)="confirmRecord(sch, 2)" class="btn-transparent stl-cancel">
+            <b>Отменить запись</b>
+          </button>
+          <p role="alert" *ngIf="cancelErrors[sch.recordId] as message">{{ message }}</p>
           <div *ngIf="getStatusConfirm(sch)" (click)="confirmRecord(sch, 1)" class="btn-green сonfirm_stl">
             <b>Подтвердить</b>
           </div>
