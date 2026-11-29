@@ -1,5 +1,7 @@
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
+import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Input, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { catchError, concatMap, filter, finalize, forkJoin, Observable, of, shareReplay, Subscription, switchMap, take, tap, timer } from 'rxjs';
@@ -26,6 +28,8 @@ interface Attachment {
 
 @Component({
   selector: 'app-reviews-user',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
   templateUrl: './reviews-user.component.html',
   styleUrls: ['./reviews-user.component.css'],
 })

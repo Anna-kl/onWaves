@@ -95,6 +95,7 @@ import { EmailSanitizeDirective } from './components/modals/services/email.direc
 import { AppToastComponent } from './ui/toast/app-toast.component';
 import { GiveawayBannerComponent } from './giveaways/giveaway-banner.component';
 import { ReviewAttendanceComponent } from './profile-ba/notes/ba-notes/review-attendance.component';
+import { ReviewRewardPromptComponent } from './profile-user/components/review-reward-prompt/review-reward-prompt.component';
 const mapConfig: YConfig  = {
     apikey: '91ce60c3-9067-4742-9c3c-302de08cfc30',
     lang: 'ru_RU',
@@ -149,6 +150,7 @@ registerLocaleData(localeRu, 'ru');
     NgbDropdownModule,
     ReactiveFormsModule,
     ReviewAttendanceComponent,
+    ReviewRewardPromptComponent,
     FormsModule,
     ImageModule,
     AppToastComponent,

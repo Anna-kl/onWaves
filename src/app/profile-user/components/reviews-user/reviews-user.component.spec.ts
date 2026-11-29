@@ -20,7 +20,7 @@ describe('ReviewsUserComponent', () => {
       create: jasmine.createSpy().and.returnValue(of({ id: 'saved', version: 1 })), update: jasmine.createSpy().and.returnValue(of({ id: 'review', version: 3 })),
       own: jasmine.createSpy().and.returnValue(of({ id: 'review', version: 2, rating: 4, text: 'Существующий отзыв', media: [{ id: 'old', kind: 'video', status: 'ready', url: '/old.mp4' }] })) };
     await TestBed.configureTestingModule({
-      declarations: [ ReviewsUserComponent ], imports: [FormsModule],
+      imports: [FormsModule, ReviewsUserComponent],
       providers: [{ provide: VerifiedReviewsService, useValue: api }, { provide: NgbActiveModal, useValue: { close: jasmine.createSpy() } }]
     })
     .compileComponents();

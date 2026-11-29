@@ -305,6 +305,7 @@ export class MyNotesComponent implements OnInit {
     if (!this.id || !(eligibility?.canReview || eligibility?.existingReviewId)) return;
     const modalRef = this._modal.open(ReviewsUserComponent, {
       centered: true, scrollable: true, backdrop: 'static', keyboard: false, ariaLabelledBy: 'review-dialog-title',
+      windowClass: 'verified-review-window',
     });
     modalRef.componentInstance.recordId = record.id;
     modalRef.componentInstance.eligibility = eligibility;

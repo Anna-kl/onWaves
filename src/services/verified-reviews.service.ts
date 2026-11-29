@@ -5,7 +5,7 @@ import { map, Observable } from 'rxjs';
 import { environment } from 'src/enviroments/environment';
 import {
   OwnReview, PublicReviewsPage, ReviewAttendance, ReviewAttendanceRequest, ReviewDraft, ReviewEligibility,
-  ReviewMediaView, ReviewReport, SavedReview,
+  ReviewMediaView, ReviewReport, ReviewRewardPromptLease, ReviewRewardPromptOffer, SavedReview,
 } from 'src/app/DTO/views/rating/verified-review';
 
 @Injectable({ providedIn: 'root' })
@@ -18,6 +18,23 @@ export class VerifiedReviewsService {
 
   eligibility(recordId: string): Observable<ReviewEligibility> {
     return this.freshRead<ReviewEligibility>(this.base + 'records/' + recordId + '/review-eligibility');
+  }
+
+  rewardPrompt(profileId: string): Observable<ReviewRewardPromptOffer | null> {
+    return this.freshRead<ReviewRewardPromptOffer | null>(this.reviews + 'reward-prompt?profileId=' + encodeURIComponent(profileId));
+  }
+
+  claimRewardPrompt(profileId: string, recordId: string): Observable<ReviewRewardPromptLease | null> {
+    return this.http.post<ReviewRewardPromptLease | null>(this.reviews + 'reward-prompt/claim', { profileId, recordId }, this.auth());
+  }
+
+  markRewardPromptShown(id: string, profileId: string): Observable<void> {
+    return this.http.put<void>(this.reviews + 'reward-prompt/' + id + '/shown', {},
+      { ...this.auth(), params: { profileId } });
+  }
+
+  releaseRewardPrompt(id: string): Observable<void> {
+    return this.http.delete<void>(this.reviews + 'reward-prompt/' + id, this.auth());
   }
 
   requestAttendance(recordId: string): Observable<unknown> {

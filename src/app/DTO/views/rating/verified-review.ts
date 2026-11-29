@@ -29,6 +29,20 @@ export interface ReviewEligibility {
   attendanceRequested?: boolean;
 }
 
+export interface ReviewRewardPromptOffer {
+  recordId: string;
+  masterName: string;
+  services: string[];
+  rewardAmountKopecks: number;
+  rewardDays: number;
+}
+
+export interface ReviewRewardPromptLease {
+  id: string;
+  expiresAt: string;
+  offer: ReviewRewardPromptOffer;
+}
+
 export interface ReviewDraft {
   rating: number;
   text: string;
