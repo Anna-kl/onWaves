@@ -8,6 +8,7 @@
           (onAddress)="onAddress($event)"> </app-column-ba-edit-profile>
       <!-- Правая колонка start -->
         <div class="ba122-right-column">
+          <a *ngIf="companyId" [routerLink]="['/profilebisacc', companyId, 'lenta']">Публикации</a>
           <!-- <div class="cont-horiz padding-top40 padding-bottom40"
            style="max-width:100%;" >
             <div class=" cont-vert" [ngClass]="btnProfile ? 'btn-recommend1' : 'btn-recommend3'"

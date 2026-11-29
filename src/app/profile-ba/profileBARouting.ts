@@ -28,7 +28,8 @@ const routes: Routes = [
   // только canonical и robots — иначе затёр бы уже выставленные теги.
   { path:':id', component: ProfileBAComponent, data: { dynamicHit: true, dynamicSeo: true }, resolve: { publicProfile: PublicProfileResolver }, children: [
       { path: '',     component: PageUserBAComponent},
-      { path: 'lenta',     component: LentaComponent},
+      { path: 'lenta', component: LentaComponent, data: { title: 'Публикации | OnWaves', dynamicSeo: false, dynamicHit: false } },
+      { path: 'lenta/:postId', component: LentaComponent, data: { title: 'Публикация | OnWaves', dynamicSeo: false, dynamicHit: false } },
     ]},
   // Шаги воронки записи. Индексировать нечего: содержимое зависит от выбранной
   // услуги и живых слотов, а публичная ценность вся в карточке мастера.

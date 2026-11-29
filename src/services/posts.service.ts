@@ -7,13 +7,14 @@ import { IResponse } from "src/app/DTO/classes/IResponse";
 import { IPost } from "src/app/DTO/classes/posts/IPost";
 import { IViewPost } from "src/app/DTO/views/posts/IViewPost";
 import { IViewAnswerPost } from "src/app/DTO/views/posts/IViewAnswerPost";
+import { CookieService } from 'ngx-cookie-service';
 
 
 
 @Injectable()
 export class PostService {
 
-  constructor(private http: HttpClient) {
+  constructor(private http: HttpClient, private cookies: CookieService) {
   }
   private url = environment.Uri + 'posts/';
 
@@ -35,6 +36,10 @@ export class PostService {
     return this.http.get<IViewPost[]>(`${this.url}posts-profile/${id}?start=${start}&slice=${slice}`);
   }
 
+  getPost(profileId: string, postId: string) {
+    return this.http.get<IViewPost>(`${this.url}${profileId}/${postId}`);
+  }
+
   
   getComments(id: string){
     return this.http.get<IViewAnswerPost[]>(`${this.url}get-comments/${id}`);
@@ -46,7 +51,13 @@ export class PostService {
   }
 
   savePost(id: string, post: IPost){
-    let  headers: HttpHeaders = new HttpHeaders();
-    return this.http.post<IResponse>(`${this.url}${id}`, post, {headers});
+    const token = this.cookies.get('auth-token-ocpio');
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.http.post<IResponse>(`${this.url}${id}`, post, { headers });
+  }
+
+  saveComment(postId: string, text: string, requestId: string, token: string) {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.http.post<IResponse>(`${this.url}${postId}/comments`, { text, requestId }, { headers });
   }
 }

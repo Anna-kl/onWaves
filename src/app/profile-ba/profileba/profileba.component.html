@@ -35,6 +35,9 @@
                 [landingState]="landingState"
                 [workLocations]="workLocations"></app-landing-section>
               <div class="ba-profile-layout__main">
+                <nav class="profile-publications-nav" *ngIf="id && offerSlug" aria-label="Разделы профиля">
+                  <a [routerLink]="['/', offerSlug, 'lenta']" routerLinkActive="active" ariaCurrentWhenActive="page">Публикации</a>
+                </nav>
                 <router-outlet></router-outlet>
               </div>
             </div>

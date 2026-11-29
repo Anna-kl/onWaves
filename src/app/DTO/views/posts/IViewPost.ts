@@ -13,4 +13,5 @@ export interface IViewPost extends IViewAnswerPost {
     isСompetitive: boolean;
 
     images: IViewImage|null;
+    commentsUnavailable?: boolean;
 }

@@ -32,6 +32,7 @@ const ssrCache = new Map<string, { html: string; expiresAt: number }>();
  * оба состояния сразу.
  */
 const SSR_CACHE_SKIP = [/^\/calculator-orders?(\/|\?|$)/, /^\/static\/promotions(\/|\?|$)/, /\/choose-date(\/|\?|$)/, /\/confirm-record2?(\/|\?|$)/, /\/page-user(\/|\?|$)/, /\/profile-user(\/|\?|$)/, /\/admin(\/|\?|$)/, /^\/giveaways(\/|\?|$)/];
+const POST_FEED_PATH = /^(?:\/[^/]+|\/profilebisacc\/[^/]+)\/lenta(?:\/|$)/;
 const INDEX_HTML_TITLE = 'OnWaves — онлайн-запись к мастерам и в салоны красоты';
 const CELLINGS_SHELL_TITLE =
   'Натяжные потолки — Кашира, Ступино, Озёры, Коломна и Домодедово — OnWaves';
@@ -78,7 +79,8 @@ function ssrCacheKey(url: string): string {
 }
 
 function isSsrCacheable(url: string): boolean {
-  return ssrPathname(url) !== '/' && !SSR_CACHE_SKIP.some(pattern => pattern.test(url));
+  const path = ssrPathname(url);
+  return path !== '/' && !POST_FEED_PATH.test(path) && !SSR_CACHE_SKIP.some(pattern => pattern.test(url));
 }
 
 function hasGiveawayHtml(html: string): boolean {
@@ -653,7 +655,8 @@ export function app(): express.Express {
     const startedAt = Date.now();
     const cacheKey = ssrCacheKey(req.originalUrl);
     const giveawayPage = /^\/giveaways(?:\/|\?|$)/.test(cacheKey);
-    if (ssrPathname(cacheKey) === '/' || giveawayPage) res.set('Cache-Control', 'no-store');
+    const path = ssrPathname(cacheKey);
+    if (path === '/' || giveawayPage || POST_FEED_PATH.test(path)) res.set('Cache-Control', 'no-store');
     const cacheable = isSsrCacheable(cacheKey);
     const cached = cacheable ? readSsrCache(cacheKey) : null;
     if (cached) {

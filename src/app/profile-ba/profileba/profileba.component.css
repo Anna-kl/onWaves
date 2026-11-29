@@ -114,3 +114,14 @@
         margin: 0;
     }
 }
+.profile-publications-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #006174;
+  text-underline-offset: 3px;
+}
+
+.profile-publications-nav a.active {
+  font-weight: 700;
+}

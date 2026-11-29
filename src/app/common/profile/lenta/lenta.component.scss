@@ -1,14 +1,17 @@
-@import '../../../../assets/styles/main/color.scss';
+.profile-feed {
+  min-width: 0;
+}
 
-.addressPersonalPageUser{
-    width: 100%;
-    margin-top: 20px;
-    margin-bottom: 20px;
-    color: $green-basic;
-    font-weight: 700;
-    font-size:1em;
-  }
+.profile-feed__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
 
-  .input-website{
-    margin:50px 0 20px 0;
-  }
+.profile-feed__header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

@@ -23,7 +23,7 @@ const routes: Routes = [
     children: [
       { path: '', component: ProfileBAInfoComponent },
       { path: 'reviews', component: ReviewsComponent },
-      { path: 'lenta', component: LentaComponent },
+      { path: 'lenta', component: LentaComponent, data: { previewFeed: true } },
       { path: 'add-post', component: AddPostComponent },
     ],
   },
