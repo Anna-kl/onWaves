@@ -9,7 +9,7 @@ describe('Подтверждение скидки авторизованным �
   beforeEach(() => {
     component = Object.create(ConfirmRecordComponent.prototype);
     Object.assign(component, { chooseServices: [{ id: 's', price: { price: 8000 } }], businessProfile: { id: 'master' },
-      profile: { id: 'client' }, welcomeQuote: quote, promoQuote: null, applyWelcome: true,
+      profile: { id: 'client' }, welcomeQuote: quote, promoQuote: null, promoPublications: [], applyWelcome: true,
       quoteLoading: false, saveInProgress: false, _welcome: { track: () => undefined },
       _reviewRewards: { mine: () => of({ items: [] }) },
       activatedRoute: {snapshot: {queryParamMap: {get: () => null}}} });
@@ -157,6 +157,26 @@ describe('Подтверждение скидки авторизованным �
     expect(component.profilePromoUnavailable).toBeFalse();
     component.onConfirm();
     expect(component.submitRecord).not.toHaveBeenCalled();
+  });
+  it('показывает ссылку на публикацию выбранной акции после совпадения мастера и кода', () => {
+    const campaign = 'soblazn-own-1000-202611';
+    Object.assign(component, {
+      businessProfile: { id: 'master', link: 'soblazn_ozery' },
+      activatedRoute: { snapshot: { queryParamMap: { get: () => campaign } } },
+      promoQuote: { status: 'login_required', campaignCode: campaign,
+        recordAmount: 2200, promoDiscount: 1000, payableAmount: 1200, couponDiscount: 0, coupon: null },
+    });
+    const publication = (masterId: string, code: string, termsUrl: string) => ({
+      masterId, termsUrl, sourceType: 'promo_seats', content: { schemaVersion: 1 }, facts: { seats: { code } },
+    });
+    component.promoPublications = [
+      publication('master', 'soblazn-nails-60-2026-11', '/static/promotions/percent'),
+      publication('other-master', campaign, '/static/promotions/other'),
+    ];
+    expect(component.priceSummary.termsPath).toBeNull();
+    component.promoPublications.push(publication('master', campaign, '/static/promotions/fixed'));
+    expect(component.priceSummary.termsPath).toBe('/static/promotions/fixed');
+    expect(component.priceSummary.payable).toBe(1200);
   });
   it('после отказа без нового quote больше не предлагает применить недоступный купон', () => {
     component.onCouponRefused({ data: { couponReason: 'already_used' } });

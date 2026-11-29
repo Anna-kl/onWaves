@@ -1,4 +1,4 @@
-import {Component, Input, OnDestroy, OnInit} from '@angular/core';
+import {Component, inject, Input, OnDestroy, OnInit, PLATFORM_ID} from '@angular/core';
 import {subGroup} from "../../../DTO/views/services/IViewSubGroups";
 import {Record} from "../../../DTO/classes/records/record";
 import {RecordService} from "../../../../services/record.service";
@@ -9,7 +9,7 @@ import {fixedPointLine, fixedPointsOf, getAddressProfile, recordLocationText, se
 import {NgbActiveModal, NgbModal, NgbModalOptions} from "@ng-bootstrap/ng-bootstrap";
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
 import { RecordSuccessTelegramModalComponent } from '../record-success-telegram-modal/record-success-telegram-modal.component';
-import {DatePipe, Location} from "@angular/common";
+import {DatePipe, isPlatformBrowser, Location} from "@angular/common";
 import {IViewRecordData} from "../../../DTO/views/records/IViewRecordData";
 import {DomSanitizer} from "@angular/platform-browser";
 import {IViewScheduleBA} from "../../../DTO/views/schedule/IViewScheduleBA";
@@ -31,6 +31,7 @@ import { ProfileService } from 'src/services/profile.service';
 import { WelcomeQuote } from 'src/app/DTO/views/promo/welcome-coupon';
 import { WelcomeCouponService } from 'src/services/welcome-coupon.service';
 import { PromoSeatsService } from 'src/services/promo-seats.service';
+import { PromotionPublication, PromotionPublicationsService } from 'src/services/promotion-publications.service';
 import { PromoSeatQuote } from 'src/app/DTO/views/promo/promo-seats';
 import { GiveawaysService } from 'src/services/giveaways.service';
 import { GiveawayLoad, GiveawayPrizeQuote } from 'src/app/DTO/views/giveaway/giveaway';
@@ -114,6 +115,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   quoteLoading = false;
   quoteError = '';
   private readonly sessionSubscriptions = new Subscription();
+  private readonly platformId = inject(PLATFORM_ID);
+  private promoPublications: PromotionPublication[] = [];
   rewardCoupons: ReviewRewardCoupon[] = [];
   selectedRewardIds: string[] = [];
   rewardQuote: ReviewRewardsQuote | null = null;
@@ -127,6 +130,13 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     const price = this.prizeQuote?.status === 'available'
       ? bookingPrizePrice(this.prizeQuote, this.couponRefusal)
       : bookingPrice(this.chooseServices, this.welcomeQuote, this.promoQuote, this.applyWelcome, this.businessProfile?.link);
+    const campaignCode = this.promoQuote?.campaignCode;
+    if (price.termsPath && campaignCode && campaignCode === this.selectedPromoCampaign) {
+      const masterId = this.getMasterId();
+      price.termsPath = this.promoPublications.find(publication => publication.masterId === masterId
+        && publication.sourceType === 'promo_seats' && publication.content.schemaVersion === 1
+        && publication.facts.seats?.code === campaignCode)?.termsUrl || null;
+    }
     price.notice = this.couponRefusal || this.promoRefusal || price.notice;
     if (this.rewardQuote) {
       price.payable = this.rewardQuote.clientPayableKopecks / 100;
@@ -705,7 +715,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
               private groupService: GroupService,
               private scheduleService: ScheduleService,
               private _location: Location,
-              private _reviewRewards: ReviewRewardsService) {
+              private _reviewRewards: ReviewRewardsService,
+              private _promotionPublications: PromotionPublicationsService) {
 
     let temp = this.location.getState();
     if ((temp as Object).hasOwnProperty('recordId')){
@@ -776,6 +787,9 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   }
   ngOnInit(): void {
     this._events.transferIsWorkDay(true);
+    if (isPlatformBrowser(this.platformId) && this.selectedPromoCampaign) {
+      this.sessionSubscriptions.add(this._promotionPublications.state$.subscribe(({ items }) => this.promoPublications = items));
+    }
     // Дата нужна только если есть хотя бы одна услуга с ограничением по времени.
     // Для онлайн/безлимитных услуг dayChoose/dayId легитимно отсутствуют — это НЕ повод
     // восстанавливать черновик и редиректить (иначе онлайн-запись выкидывает на страницу мастера).
