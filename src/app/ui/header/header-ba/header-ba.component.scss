@@ -27,23 +27,24 @@
   }
 }
 
-.bell_main_menu{
-    cursor: pointer;
-    fill:#FFAB00;
+.notification-control {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
 }
-.bell_main_menu:hover{
-    fill:$green-basic;
+.bell_main_menu {
+  fill: #FFAB00;
 }
-.count_bell_main_menu:hover > .bell_main_menu{
-    fill:$green-basic;
+.notification-control:hover .bell_main_menu {
+  fill: $green-basic;
 }
 .round-number, .count_bell_main_menu{
   height: 16px;
-  width: 16px;
   position: absolute;
   background: $green-light2;
 }
 .round-number {
+  width: 16px;
   font-size: 10px;
   font-weight: 600;
   color: #11142D; 
@@ -53,16 +54,18 @@
   padding-top:1px;
   cursor: pointer;
 }
-.count_bell_main_menu{
-  padding-top:5px; 
-    border-radius: 100px;
-    border: 1px solid #FFF; 
-    top: 34px;
-    margin-left: 15px; 
-    font-size: 10px;
-    font-weight: 600;
-    color: #11142D;
-    cursor: pointer;
+.count_bell_main_menu {
+  display: flex;
+  min-width: 16px;
+  width: max-content;
+  padding: 0 3px;
+  border-radius: 100px;
+  border: 1px solid #FFF;
+  top: -4px;
+  inset-inline-end: -3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #11142D;
 }
 .ico_type_user{
     background-color: $green-light2;

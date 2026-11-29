@@ -21,6 +21,12 @@ $cta-shadow: 0 10px 22px rgba(13, 148, 160, 0.28);
   animation: hs-rise 0.32s ease-out both;
 }
 
+// Пустые промоблоки не участвуют в расчёте отступов между секциями главной.
+.hs > app-promotion-publications:empty,
+.hs > app-giveaway-banner:empty {
+  display: none;
+}
+
 @keyframes hs-rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
