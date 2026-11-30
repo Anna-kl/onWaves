@@ -89,7 +89,7 @@ export class CommonLentaComponent {
           return;
         }
         const comment = result.data as IViewAnswerPost;
-        post.answers = [comment, ...(post.answers ?? []).filter(answer => answer.id !== comment.id)];
+        this.appendComment(post, comment);
         draft.text = '';
         draft.request = undefined;
       },
@@ -102,6 +102,10 @@ export class CommonLentaComponent {
         draft.error = error.error?.message || 'Не удалось отправить комментарий. Попробуйте ещё раз.';
       },
     });
+  }
+
+  appendComment(post: IViewPost, comment: IViewAnswerPost): void {
+    post.answers = [comment, ...(post.answers ?? []).filter(answer => answer.id !== comment.id)];
   }
 
   private get token(): string {

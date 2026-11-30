@@ -4,6 +4,7 @@ import { IViewImage } from "../images/IViewImage";
 import { IViewAnswerPost } from "./IViewAnswerPost";
 
 export interface IViewPost extends IViewAnswerPost {
+    contestEnabled?: boolean;
     title: string|null;
     dateCreated: Date;
     isFixed: boolean;

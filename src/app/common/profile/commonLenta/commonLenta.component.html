@@ -26,13 +26,16 @@
         <div class="feed-post__byline">
           <img [src]="getAvatar(answer.profile?.avatarUrl || answer.profile?.avatar)" alt="" width="36" height="36">
           <div>
-            <strong>{{ answer.profile?.name || 'Пользователь OnWaves' }}</strong>
+            <strong>{{ answer.displayName || answer.profile?.name || 'Пользователь OnWaves' }}</strong>
             <p>{{ answer.dateCreated | date:'d MMMM yyyy, HH:mm' }}</p>
           </div>
         </div>
         <p class="feed-post__text">{{ answer.text }}</p>
       </div>
 
+      <app-contest-participation *ngIf="post.contestEnabled; else standardComments"
+        [postId]="postId" (published)="appendComment(post, $event)"></app-contest-participation>
+      <ng-template #standardComments>
       <p *ngIf="!post.isLeaveComment">Комментарии к публикации закрыты.</p>
       <ng-container *ngIf="post.isLeaveComment">
         <ng-container *ngIf="draft(postId) as entry">
@@ -58,6 +61,7 @@
           <p *ngIf="entry.error" class="feed-post__error" role="alert">{{ entry.error }}</p>
         </ng-container>
       </ng-container>
+      </ng-template>
     </div>
   </ng-container>
 </article>

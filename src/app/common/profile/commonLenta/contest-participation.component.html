@@ -1,0 +1,58 @@
+<section id="contest" class="contest-controls" *ngIf="contest as item" aria-label="Участие в конкурсе">
+  <p *ngIf="openStatus" role="status">{{ openStatus }}</p>
+  <div class="contest-actions">
+    <button type="button" class="contest-like" [attr.aria-pressed]="item.liked"
+      [attr.aria-label]="item.liked ? 'Снять лайк' : 'Поставить лайк'" [disabled]="pending || !item.canParticipate" (click)="begin('like')">
+      <span aria-hidden="true">{{ item.liked ? '♥' : '♡' }}</span> {{ item.likes }}
+    </button>
+    <button *ngIf="item.canParticipate" type="button" class="btn-green" [disabled]="pending" (click)="participate()">Хочу эту услугу</button>
+  </div>
+  <form *ngIf="item.canParticipate" (ngSubmit)="begin('comment')">
+    <label *ngIf="item.services.length === 1">{{ item.services[0].name }}</label>
+    <label *ngIf="item.services.length > 1">
+      Услуга
+      <select name="contestService" [(ngModel)]="serviceId" [disabled]="pending">
+        <option [ngValue]="null">Выберите услугу</option>
+        <option *ngFor="let service of item.services" [value]="service.id">{{ service.name }}</option>
+      </select>
+    </label>
+    <label>Ваш комментарий
+      <textarea name="contestText" [(ngModel)]="text" maxlength="150" rows="2" [readOnly]="pending"></textarea>
+    </label>
+    <button type="submit" class="btn-green" [disabled]="pending || !text.trim()">Оставить комментарий</button>
+  </form>
+  <a *ngIf="item.rulesUrl" [href]="item.rulesUrl">Правила конкурса</a>
+  <p *ngIf="note" role="status">{{ note }}</p>
+</section>
+<p *ngIf="loaded && !contest" role="status">Приём откликов закрыт.</p>
+<p *ngIf="error && !modalVisible" class="contest-error" role="alert">{{ error }}</p>
+
+<ng-template #contactForm let-dialog>
+  <header class="modal-header contest-header">
+    <h2 class="modal-title fs-5" id="contest-form-title">{{ action === 'like' ? 'Поставить лайк' : 'Участие в конкурсе' }}</h2>
+    <button type="button" class="contest-close" aria-label="Закрыть" [disabled]="pending" (click)="dialog.dismiss()">
+      <span aria-hidden="true">×</span>
+    </button>
+  </header>
+  <form class="contest-contact modal-body" #form="ngForm" (ngSubmit)="send(true)">
+    <label *ngIf="requiresName">Имя
+      <input type="text" name="contestName" autocomplete="given-name" [(ngModel)]="name" maxlength="80" required ngbAutofocus [readOnly]="pending">
+    </label>
+    <label>Ваш Telegram, VK или телефон
+      <input type="text" name="contestContact" placeholder="@имя, vk.com/имя или +7…" [(ngModel)]="contact"
+        maxlength="100" required [readOnly]="pending">
+    </label>
+    <small *ngIf="action === 'comment'">Контакт видит только организатор. Он нужен, чтобы связаться с вами, если вы выиграете.</small>
+    <small *ngIf="action === 'comment' && phoneContact">Номер скрыт от других участников. Если у вас ещё нет аккаунта OnWaves, мы создадим его по вашему имени и номеру.</small>
+    <small *ngIf="action === 'like'">Контакт скрыт и понадобится, если вы решите участвовать.</small>
+    <label *ngIf="action === 'comment'" class="contest-contact__consent">
+      <input type="checkbox" name="contestFollowup" [(ngModel)]="allowFollowup" [disabled]="pending">
+      Можно написать мне после конкурса, если появятся окна на выбранную услугу
+    </label>
+    <small *ngIf="action === 'comment'">Отправляя отклик, вы принимаете <a *ngIf="contest?.rulesUrl as url; else rulesText" [href]="url" target="_blank" rel="noopener">правила конкурса</a><ng-template #rulesText>правила конкурса</ng-template> и <a href="/static/policies" target="_blank" rel="noopener">политику конфиденциальности</a>.</small>
+    <p *ngIf="error" class="contest-error" role="alert">{{ error }}</p>
+    <button type="submit" class="btn-green" [disabled]="form.invalid || pending">
+      {{ pending ? 'Отправляем…' : action === 'like' ? 'Поставить лайк' : 'Участвовать' }}
+    </button>
+  </form>
+</ng-template>

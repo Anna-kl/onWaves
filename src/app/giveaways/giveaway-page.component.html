@@ -22,7 +22,9 @@
       <h1>{{ headline }}</h1>
       <p class="gw-lead">{{ item.summary || (websiteEntry ? 'Оставьте заявку и получите номер участника.' : 'Участие проходит во VK.') }}</p>
       <p *ngIf="item.chanceRule === 'one_per_platform' && websiteEntry && vkEntry">Можно подать по одной заявке на сайте и во VK. Каждая допущенная заявка участвует в розыгрыше.</p>
-      <app-giveaway-entry-form *ngIf="websiteEntry && !isPreview" [campaign]="item" [open]="openEntry"></app-giveaway-entry-form>
+      <a class="gw-btn" *ngIf="item.contestPublicationUrl && item.phase === 'active' && !isPreview"
+         [href]="item.contestPublicationUrl">Открыть конкурсную публикацию</a>
+      <app-giveaway-entry-form *ngIf="websiteEntry && !item.contestPublicationUrl && !isPreview" [campaign]="item" [open]="openEntry"></app-giveaway-entry-form>
 
       <div class="gw-prizes">
         <section class="gw-card" *ngFor="let prize of item.prizes">
@@ -86,7 +88,8 @@
       <ng-container *ngIf="websiteEntry">
         <section class="gw-card">
           <h2>Как участвовать</h2>
-          <p>Подтвердите телефон и получите номер. Он появится в разделе «Мои участия». Участие бесплатное.</p>
+          <p *ngIf="item.contestPublicationUrl; else phoneEntry">Выберите услугу и оставьте комментарий под конкурсной публикацией. Контакт для связи с победительницей увидит только организатор.</p>
+          <ng-template #phoneEntry><p>Подтвердите телефон и получите номер. Он появится в разделе «Мои участия». Участие бесплатное.</p></ng-template>
         </section>
       </ng-container>
 

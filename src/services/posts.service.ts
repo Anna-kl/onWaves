@@ -9,8 +9,34 @@ import { IViewPost } from "src/app/DTO/views/posts/IViewPost";
 import { IViewAnswerPost } from "src/app/DTO/views/posts/IViewAnswerPost";
 import { CookieService } from 'ngx-cookie-service';
 
+export interface ContestView {
+  code: string;
+  phase: string;
+  canParticipate: boolean;
+  rulesVersion: number;
+  rulesUrl: string | null;
+  services: Array<{ id: string; name: string }>;
+  likes: number;
+  liked: boolean;
+}
 
+export interface ContestAction {
+  requestId: string;
+  rulesVersion: number;
+  serviceId: string | null;
+  name: string | null;
+  contact: string | null;
+  text: string | null;
+  allowFollowup: boolean;
+  source: 'vk' | 'telegram' | null;
+  like: boolean | null;
+}
 
+interface ContestActionResult {
+  comment: { id: string; name: string; text: string; dateCreated: string } | null;
+  likes: number;
+  liked: boolean;
+}
 @Injectable()
 export class PostService {
 
@@ -59,5 +85,21 @@ export class PostService {
   saveComment(postId: string, text: string, requestId: string, token: string) {
     const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
     return this.http.post<IResponse>(`${this.url}${postId}/comments`, { text, requestId }, { headers });
+  }
+
+  readContest(postId: string, contestToken: string) {
+    const headers = contestToken ? new HttpHeaders({ 'X-Contest-Session': contestToken }) : undefined;
+    return this.http.get<ContestView | null>(`${this.url}${postId}/contest`, { headers });
+  }
+
+  startContest(postId: string) {
+    return this.http.post<{ token: string; expiresAt: string }>(`${this.url}${postId}/contest/session`, {});
+  }
+
+  sendContest(postId: string, contestToken: string, action: ContestAction) {
+    let headers = new HttpHeaders({ 'X-Contest-Session': contestToken });
+    const accountToken = this.cookies.get('auth-token-ocpio');
+    if (accountToken) headers = headers.set('Authorization', `Bearer ${accountToken}`);
+    return this.http.post<ContestActionResult>(`${this.url}${postId}/contest/actions`, action, { headers });
   }
 }

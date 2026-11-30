@@ -19,6 +19,7 @@ import { ConfirmWithoutTimeComponent } from './accordion/modals/confirm-without-
 import { SelectAddressComponent } from "./select-address/select-address.component";
 import { AddPostComponent } from "./profile/addPost/addPost.component";
 import { CommonLentaComponent } from "./profile/commonLenta/commonLenta.component";
+import { ContestParticipationComponent } from './profile/commonLenta/contest-participation.component';
 import { CreateAccordionComponent } from './accordion/create-accordion/create-accordion.component';
 import { MyYComponentComponent } from './maps/my-ycomponent/my-ycomponent.component';
 import { YMapComponent, YMapDefaultFeaturesLayerDirective, YMapDefaultMarkerDirective, YMapDefaultSchemeLayerDirective, YMapFeatureDirective, YMapMarkerDirective } from "angular-yandex-maps-v3";
@@ -82,7 +83,8 @@ import { RouterModule } from '@angular/router';
     TagModule,
     ButtonModule,
     ImageCropperModule,
-    CommonModule],
+    CommonModule,
+    ContestParticipationComponent],
     exports: [
         CalendarComponent,
         RubricMenuComponent,

@@ -96,6 +96,7 @@ export interface GiveawayCampaign {
   chanceRule?: 'one_per_platform' | null;
   configured?: boolean | null;
   privacyVersion?: string | null;
+  contestPublicationUrl?: string | null;
   websiteResultsUrl?: string | null;
   winnerNumbers?: { position: number; number: number }[] | null;
   bookingOffer?: GiveawayBookingOffer | null;
