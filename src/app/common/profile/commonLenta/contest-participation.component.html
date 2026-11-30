@@ -8,12 +8,19 @@
     <button *ngIf="item.canParticipate" type="button" class="btn-green" [disabled]="pending" (click)="participate()">Хочу эту услугу</button>
   </div>
   <form *ngIf="item.canParticipate" (ngSubmit)="begin('comment')">
-    <label *ngIf="item.services.length === 1">{{ item.services[0].name }}</label>
-    <label *ngIf="item.services.length > 1">
+    <label *ngIf="masters.length > 1">
+      Мастер
+      <select name="contestMaster" [ngModel]="masterId" (ngModelChange)="selectMaster($event)" [disabled]="pending">
+        <option [ngValue]="null">Выберите мастера</option>
+        <option *ngFor="let master of masters" [ngValue]="master.id">{{ master.name }}</option>
+      </select>
+    </label>
+    <label *ngIf="services.length === 1">{{ services[0].name }}</label>
+    <label *ngIf="services.length > 1">
       Услуга
       <select name="contestService" [(ngModel)]="serviceId" [disabled]="pending">
         <option [ngValue]="null">Выберите услугу</option>
-        <option *ngFor="let service of item.services" [value]="service.id">{{ service.name }}</option>
+        <option *ngFor="let service of services" [value]="service.id">{{ service.name }}</option>
       </select>
     </label>
     <label>Ваш комментарий

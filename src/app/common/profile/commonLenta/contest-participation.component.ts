@@ -22,6 +22,8 @@ export class ContestParticipationComponent implements OnInit {
   @Output() published = new EventEmitter<IViewAnswerPost>();
   @ViewChild('contactForm') private contactForm!: TemplateRef<unknown>;
   contest: ContestView | null = null;
+  masters: Array<{ id: string; name: string }> = [];
+  masterId: string | null = null;
   serviceId: string | null = null;
   text = '';
   name = '';
@@ -50,13 +52,31 @@ export class ContestParticipationComponent implements OnInit {
       next: contest => {
         this.contest = contest;
         this.loaded = true;
-        if (contest?.services.length === 1) this.serviceId = contest.services[0].id;
+        const masters = new Map<string, string>();
+        for (const service of contest?.services ?? []) {
+          if (service.masterId && service.masterName) masters.set(service.masterId, service.masterName);
+        }
+        this.masters = [...masters].map(([id, name]) => ({ id, name }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+        this.selectMaster(this.masters.length === 1 ? this.masters[0].id : null);
       },
       error: () => { this.error = 'Не удалось загрузить условия. Обновите публикацию.'; },
     });
   }
 
   get modalVisible(): boolean { return !!this.modal; }
+
+  get services(): ContestView['services'] {
+    const services = this.contest?.services ?? [];
+    return this.masters.length ? services.filter(service => service.masterId === this.masterId) : services;
+  }
+
+  selectMaster(masterId: string | null): void {
+    this.masterId = masterId;
+    const services = this.services;
+    this.serviceId = services.length === 1 ? services[0].id : null;
+    this.error = '';
+  }
 
   get phoneContact(): boolean {
     return /^\s*\+?[\d(]/.test(this.contact);
@@ -70,7 +90,8 @@ export class ContestParticipationComponent implements OnInit {
   participate(): void {
     if (!this.text.trim()) this.text = 'Хочу на эту услугу!';
     if (this.serviceId) void this.begin('comment');
-    else this.error = 'Выберите услугу, чтобы участвовать.';
+    else this.error = this.masters.length > 1 && !this.masterId
+      ? 'Выберите мастера и услугу, чтобы участвовать.' : 'Выберите услугу, чтобы участвовать.';
   }
 
   async begin(action: 'comment' | 'like'): Promise<void> {

@@ -137,7 +137,7 @@ export function newIdempotencyKey(): string {
   return `gw-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 export function giveawayHasWebsite(mode: number | undefined): boolean {
-  return mode === 1 || mode === 2;
+  return mode === 1 || mode === 2 || mode === 3;
 }
 
 export function giveawayHasVk(mode: number | undefined): boolean {

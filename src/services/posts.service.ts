@@ -15,7 +15,7 @@ export interface ContestView {
   canParticipate: boolean;
   rulesVersion: number;
   rulesUrl: string | null;
-  services: Array<{ id: string; name: string }>;
+  services: Array<{ id: string; name: string; masterId?: string | null; masterName?: string | null }>;
   likes: number;
   liked: boolean;
 }
