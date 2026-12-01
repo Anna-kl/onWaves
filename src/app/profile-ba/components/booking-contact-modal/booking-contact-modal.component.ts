@@ -1,7 +1,7 @@
 import { Component, Input, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { finalize, Observable, switchMap, throwError } from 'rxjs';
+import { finalize, Observable, of, switchMap } from 'rxjs';
 import { Record } from '../../../DTO/classes/records/record';
 import { IResponse } from '../../../DTO/classes/IResponse';
 import { IViewAuthProfile } from '../../../DTO/views/profile/IViewAuthProfile';
@@ -211,6 +211,8 @@ export class BookingContactModalComponent implements OnInit {
           if (applied) {
             this._welcome.track('booked', applied.campaignCode, applied.discountAmount);
           }
+        } else if (result.code === 409 && ['account_conflict', 'phone_verification_required'].includes(result.data?.reason)) {
+          this.errorMessage = result.message;
         } else if (this.handleBookingConflict(result)) {
           return;
         } else if (result.data?.couponReason) {
@@ -263,7 +265,7 @@ export class BookingContactModalComponent implements OnInit {
     return this._auth.quickRegister({ phone, name: this.name.trim() }).pipe(
       switchMap(result => {
         if (result.code !== 200 && result.code !== 201) {
-          return throwError(() => new Error('quick-register failed'));
+          return of(result);
         }
         this.applyAuth(result.data as IViewAuthProfile, phone);
         this.registered = true;

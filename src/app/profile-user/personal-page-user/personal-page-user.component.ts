@@ -107,7 +107,7 @@ export class PersonalPageUserComponent implements OnInit, AfterViewInit, OnDestr
   }
   showEmailCode: any;
   emailCode: any;
-  uuid: any=null;
+  uuid: { id: string; uuid: string } | null = null;
   sendEmailCode() {
 
   }
@@ -115,33 +115,44 @@ export class PersonalPageUserComponent implements OnInit, AfterViewInit, OnDestr
   emailVerified = false;
   phoneVerified = false;
   confirmPhone() {
-    if (this.inputs.length === 4 && this.uuid){
-        this._auth.confirmCode(this.uuid.uuid, this.uuid.id, this.toStringFromInputs()).subscribe(result => {
-            if (result.code === 500){
-              this.errorMessage = result.message;
-            } else{
-              this.showPhoneCode = false;
-              this.phoneVerified = false;
-              this.phoneProofTick += 1;
-            }
-        });
-
-    }
-
+    if (this.inputs.length !== 4 || !this.uuid) return;
+    this.errorMessage = null;
+    this._auth.confirmCode(this.uuid.uuid, this.uuid.id, this.toStringFromInputs()).subscribe({
+      next: result => {
+        if (result.code !== 200) {
+          this.errorMessage = result.message || 'Не удалось подтвердить номер.';
+          return;
+        }
+        this.uuid = null;
+        this.showPhoneCode = false;
+        this.phoneVerified = false;
+        this.phoneInput = result.data?.phone ?? this.phoneInput;
+        this.phoneProofTick += 1;
+        this._loginService.updateProfileUA();
+      },
+      error: () => { this.errorMessage = 'Не удалось подтвердить номер. Проверьте, что вы вошли в аккаунт.'; }
+    });
   }
   showPhoneCode = false;
   phoneCode = false;
     sendPhoneCode() {
-      let id = this.md5.appendStr(`${new Date().toLocaleDateString()}${this.phoneInput}`).end()!.toString().substring(20);
-      this.showPhoneCode = true;
-      if (this.mainProfileCleint?.id && this.phoneInput)
-      this._auth.confirmContacts(this.mainProfileCleint?.id, this.phoneInput, id, 0).subscribe(
-          result => {
-            if (result.code === 200)
-            this.uuid = {id: result.data, uuid: id}
-          }
-      );
-    }
+    if (!this.mainProfileCleint?.id || !this.phoneInput) return;
+    const id = this.md5.appendStr(`${new Date().toLocaleDateString()}${this.phoneInput}`).end()!.toString().substring(20);
+    this.errorMessage = null;
+    this.showPhoneCode = false;
+    this.uuid = null;
+    this._auth.confirmContacts(this.mainProfileCleint.id, this.phoneInput, id, 0).subscribe({
+      next: result => {
+        if (result.code !== 200) {
+          this.errorMessage = result.message || 'Не удалось отправить код.';
+          return;
+        }
+        this.uuid = {id: result.data, uuid: id};
+        this.showPhoneCode = true;
+      },
+      error: () => { this.errorMessage = 'Не удалось отправить код. Проверьте, что вы вошли в аккаунт.'; }
+    });
+  }
   // user: IViewBusinessProfile | null = null;
   mainProfileCleint: IViewBusinessProfile|null = null;
   posts: IViewPost[] = [];

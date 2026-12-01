@@ -5,6 +5,7 @@ import {BusService} from "./busService";
 import {ISendAuth} from "../app/DTO/views/profile/ISendAuth";
 import {Observable} from "rxjs";
 import {IResponse} from "../app/DTO/classes/IResponse";
+import {CookieService} from "ngx-cookie-service";
 
 @Injectable({
   providedIn: 'root'
@@ -14,7 +15,8 @@ export class AuthService {
   private url = environment.Uri + 'auths/';
 
   constructor(private http: HttpClient,
-              private busService: BusService) {
+              private busService: BusService,
+              private cookies: CookieService) {
   }
 
   getProfiles(send: ISendAuth): Observable<IResponse>{
@@ -43,10 +45,19 @@ export class AuthService {
   }
 
   confirmContacts(id: string, contact: string, uuid: string, type: number){
-     return this.http.get<IResponse>(`${this.url}confirm/${id}?contact=${contact}&uuid=${uuid}&type=${type}`,)
+     return this.http.get<IResponse>(`${this.url}confirm/${id}`, {
+       headers: this.contactHeaders(),
+       params: {contact, uuid, type}
+     });
   }
 
   confirmCode(uuid: string, session: string, code: string){
-     return this.http.post<IResponse>(`${this.url}confirm-code`, {uuid, session, code} )
+     return this.http.post<IResponse>(`${this.url}confirm-code`, {uuid, session, code}, {
+       headers: this.contactHeaders()
+     });
+  }
+
+  private contactHeaders(): HttpHeaders {
+    return new HttpHeaders({Authorization: `Bearer ${this.cookies.get('auth-token-ocpio')}`});
   }
 }

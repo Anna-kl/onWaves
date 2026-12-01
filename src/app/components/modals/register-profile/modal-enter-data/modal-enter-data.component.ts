@@ -143,7 +143,9 @@ export class ModalEnterDataComponent implements OnInit {
         this.verifyingCode = false;
         if (result.code !== 200) {
           this.flagError = true;
-          this.textError = result.code === 500
+          this.textError = result.code === 409 && result.data?.reason === 'account_conflict'
+            ? result.message
+            : result.code === 500
             ? 'Неверный код, попробуйте ещё раз.'
             : [204, 404, 503].includes(result.code)
               ? 'Код больше не действует. Запросите новый.'
