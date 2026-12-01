@@ -8,6 +8,7 @@ import {CouponSnapshot} from "../promo/welcome-coupon";
 import { ReviewRewardBookingSnapshot } from '../promo/review-rewards';
 import { IRecordLocation } from '../../classes/records/recordLocation';
 import { IPendingReschedule } from './IPendingReschedule';
+import type { SavedBookingPrice } from '../../../profile-ba/helpers/booking-price';
 
 export interface IViewRecordUser extends INote{
   id: string;
@@ -25,6 +26,7 @@ export interface IViewRecordUser extends INote{
   isHasReview?: boolean;
   /** Снимок приветственного купона на записи (сервер считает; здесь только показ). */
   couponSnapshot?: CouponSnapshot | null;
+  bookingPrice?: SavedBookingPrice | null;
   /** Призовая запись: отдельный снимок, не купон. */
   prizeSnapshot?: CouponSnapshot | null;
   reviewRewards?: ReviewRewardBookingSnapshot | null;

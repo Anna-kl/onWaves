@@ -15,7 +15,7 @@ import { getPrice } from '../../../../helpers/common/price.helpers';
 import { PromoSeatQuote } from 'src/app/DTO/views/promo/promo-seats';
 import { WelcomeQuote } from '../../../DTO/views/promo/welcome-coupon';
 import { quoteDraftComment, readCellingsQuoteDraft } from '../../helpers/cellings-offer';
-import { BookingPrice, bookingPrice, couponDiscount } from '../../helpers/booking-price';
+import { BookingPrice, bookingPrice, couponDiscount, withSavedBookingPrice } from '../../helpers/booking-price';
 import { BookingSuccessDetails, bookingSuccessDetails } from '../../helpers/booking-success';
 
 /**
@@ -39,7 +39,7 @@ export class BookingContactModalComponent implements OnInit {
 
   get displayedPrice(): BookingPrice {
     const price = this.priceSummary ?? bookingPrice(this.record?.services ?? [], this.couponQuote, this.promoQuote, !this.couponDropped, this.masterLink);
-    return this.couponNotice ? { ...price, notice: null } : price;
+    return this.couponNotice ? { ...price, pending: false, pendingNote: null, notice: null } : price;
   }
   /** Id профиля мастера (БА) для POST records/add-user/{id}. */
   @Input() masterId!: string;
@@ -110,6 +110,8 @@ export class BookingContactModalComponent implements OnInit {
   }
 
   get submitLabel(): string {
+    if (this.slotUnavailable) return 'Выбрать другое время';
+    if (this.confirmPriceAgain) return 'Подтвердить новую цену';
     if (this.errorMessage) {
       return 'Повторить';
     }
@@ -123,6 +125,8 @@ export class BookingContactModalComponent implements OnInit {
   submitting = false;
   errorMessage: string | null = null;
   registered = false;
+  slotUnavailable = false;
+  private confirmPriceAgain = false;
 
   name = '';
   phone = '';
@@ -178,12 +182,19 @@ export class BookingContactModalComponent implements OnInit {
   }
 
   submit(): void {
+    if (this.slotUnavailable) {
+      this.edit();
+      return;
+    }
     this.submitAttempted = true;
     if (!this.isFormValid || this.submitting) {
       return;
     }
     this.errorMessage = null;
     this.submitting = true;
+    if (this.record.confirmedPayableAmount != null) {
+      this.record.confirmedPayableAmount = this.displayedPrice.payable;
+    }
 
     const request$ = this.registered
       ? this._records.saveRecord(this.masterId, this.record)
@@ -193,13 +204,15 @@ export class BookingContactModalComponent implements OnInit {
       next: result => {
         if (result.code === 201 || result.code === 202) {
           this._welcome.invalidateMine();
-          this.priceSummary = { ...this.displayedPrice, pending: false, notice: null };
+          this.priceSummary = withSavedBookingPrice(this.displayedPrice, result.data?.bookingPrice);
           this.step = 'done';
           this._analytics.trackBooking(this.masterLink, this.serviceId);
           const applied = result.data?.coupon as WelcomeQuote | null | undefined;
           if (applied) {
             this._welcome.track('booked', applied.campaignCode, applied.discountAmount);
           }
+        } else if (this.handleBookingConflict(result)) {
+          return;
         } else if (result.data?.couponReason) {
           this.onCouponRefused(result);
         } else if (result.data?.promoReason) {
@@ -210,6 +223,7 @@ export class BookingContactModalComponent implements OnInit {
       },
       error: (err: unknown) => {
         const refused = this.refusalFromHttp(err);
+        if (refused && this.handleBookingConflict(refused)) return;
         if (refused?.data?.couponReason) {
           this.onCouponRefused(refused);
           return;
@@ -277,6 +291,7 @@ export class BookingContactModalComponent implements OnInit {
     this._welcome.track('refused', quote?.campaignCode);
     if (reason === 'amount_changed' && quote) {
       this.record.expectedCouponDiscount = quote.discountAmount;
+      this.record.expectedWelcomePolicyVersion = quote.policyVersion ?? undefined;
       // Сводка должна показать новую сумму, а не ту, что клиент видел до отказа.
       this.couponQuote = quote;
       if (this.promoQuote) {
@@ -287,12 +302,14 @@ export class BookingContactModalComponent implements OnInit {
       this.onCouponChanged?.(quote);
       this.couponDropped = false;
       this.couponNotice = null;
-      this.errorMessage = `Сумма скидки изменилась: теперь ${formatRub(quote.discountAmount)}. Нажмите «Повторить», чтобы подтвердить запись.`;
+      this.confirmPriceAgain = true;
+      this.errorMessage = `Сумма скидки изменилась: теперь ${formatRub(quote.discountAmount)}. Проверьте сумму и подтвердите запись.`;
       return;
     }
     this.rememberPlainPrice(quote);
     this.record.useWelcomeCoupon = false;
     this.record.expectedCouponDiscount = null;
+    this.record.expectedWelcomePolicyVersion = undefined;
     this.couponQuote = null;
     this.couponDropped = true;
     this.errorMessage = null;
@@ -313,12 +330,30 @@ export class BookingContactModalComponent implements OnInit {
     const amountChanged = result.data?.promoReason === 'promo_amount_changed' && !!quote;
     this.record.usePromoSeat = amountChanged ? true : false;
     this.record.expectedPromoDiscount = amountChanged ? quote!.promoDiscount : null;
+    this.record.expectedPayableAmount = amountChanged && (quote?.exclusive || quote?.requireVerifiedPhone)
+      ? quote.payableAmount : undefined;
     this.promoTotal = null;
     this.promoQuote = amountChanged ? quote! : null;
     this.priceSummary = bookingPrice(this.record.services, quote?.coupon ?? this.couponQuote,
       amountChanged ? quote! : null, !!this.record.useWelcomeCoupon, this.masterLink);
     this.onPromoDropped?.(result);
-    this.errorMessage = `${result.message || 'Места по акции закончились.'} Нажмите «Повторить», чтобы записаться по этой цене.`;
+    this.confirmPriceAgain = true;
+    this.errorMessage = `${result.message || 'Места по акции закончились.'} Проверьте сумму и подтвердите запись.`;
+  }
+
+  private handleBookingConflict(result: IResponse): boolean {
+    if (result.data?.reason === 'price_changed' && result.data.bookingPrice) {
+      this.priceSummary = withSavedBookingPrice(this.displayedPrice, result.data.bookingPrice);
+      this.confirmPriceAgain = true;
+      this.errorMessage = result.message || 'Цена изменилась. Проверьте сумму и подтвердите запись.';
+      return true;
+    }
+    if (result.data?.reason === 'slot_unavailable' || result.data?.reason === 'price_unavailable') {
+      this.slotUnavailable = true;
+      this.errorMessage = result.message || 'Это время уже занято. Выберите другое.';
+      return true;
+    }
+    return false;
   }
 
   /** HTTP 409 с телом купона или акции — тот же отказ, что и code 409 внутри успешного конверта. */
@@ -327,7 +362,7 @@ export class BookingContactModalComponent implements OnInit {
       return null;
     }
     const body = err.error as IResponse | undefined;
-    if (!body?.data?.couponReason && !body?.data?.promoReason) {
+    if (!body?.data?.couponReason && !body?.data?.promoReason && !body?.data?.reason) {
       return null;
     }
     if (err.status === 409 || body.code === 409) {

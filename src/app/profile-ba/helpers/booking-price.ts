@@ -28,6 +28,32 @@ export interface BookingPrice {
   reviewRewardDiscount?: number;
 }
 
+export interface SavedBookingPrice {
+  originalAmount: number;
+  payableAmount: number;
+  promoDiscount: number;
+  couponDiscount: number;
+  masterDiscount: number;
+  prizeDiscount: number;
+  reviewRewardDiscount: number;
+  onwavesPays: number;
+  amountIsFrom: boolean;
+}
+
+export function withSavedBookingPrice(
+  previous: BookingPrice, saved?: SavedBookingPrice | null,
+): BookingPrice {
+  const ready = { ...previous, pending: false, notice: null, pendingNote: null };
+  if (!saved) return ready;
+  return {
+    ...ready, original: saved.originalAmount, payable: saved.payableAmount,
+    promo: saved.promoDiscount + saved.masterDiscount, coupon: saved.couponDiscount,
+    prize: saved.prizeDiscount > 0, prizeDiscount: saved.prizeDiscount,
+    reviewRewardDiscount: saved.reviewRewardDiscount, isFrom: saved.amountIsFrom,
+    couponLabel: null, unpriced: false,
+  };
+}
+
 export function bookingPrizePrice(quote: GiveawayPrizeQuote, notice: string | null = null): BookingPrice {
   return {
     original: quote.originalAmount, payable: quote.payableAmount, prizeDiscount: quote.prizeDiscountAmount,
@@ -51,9 +77,22 @@ export function couponDiscount(quote: WelcomeQuote | null): number {
   return 0;
 }
 
+export function bookingCouponDiscount(quote: WelcomeQuote | null, promo: PromoSeatQuote | null): number {
+  if (promo && promo.status !== 'none') {
+    quote = promo.coupon;
+    if (promo.benefitKind === 1) return 0;
+    if (['available', 'login_required'].includes(promo.status) && promo.promoDiscount > 0 &&
+      quote && quote.originalAmount > 0 && !quote.policyId && quote.couponStatus === 'login_required') {
+      return promo.couponDiscount;
+    }
+  }
+  return couponDiscount(quote);
+}
+
 export function promoReasonText(reason?: string | null): string {
   switch (reason) {
     case 'promo_visit_too_late': return 'Выбранная дата позже срока акции. Выберите более раннюю дату или подтвердите запись по обычной цене.';
+    case 'promo_visit_count_required': return 'Скидка доступна при нужном количестве подтверждённых визитов по записи через OnWaves.';
     case 'promo_already_used': return 'На этот номер уже занято место по акции. Для этой записи действует обычная цена.';
     case 'promo_ended': return 'Акция завершилась. Запись доступна по обычной цене.';
     case 'promo_seats_exhausted': return 'Места по акции закончились. Запись — по цене без этой скидки.';
@@ -76,8 +115,7 @@ export function bookingPrice(
     && (promo.promoDiscount > 0 || !!masterCoupon);
   // Ответ акции включает её собственный расчёт купона. Не смешиваем его с параллельным quote.
   const couponQuote = promo && promo.status !== 'none' ? promo.coupon : quote;
-  const historicalPreview = hasPromo && !couponQuote?.policyId && couponQuote?.couponStatus === 'login_required';
-  const coupon = applyCoupon ? Math.max(0, historicalPreview ? promo!.couponDiscount : couponDiscount(couponQuote)) : 0;
+  const coupon = applyCoupon ? Math.max(0, bookingCouponDiscount(quote, promo)) : 0;
   const pricedQuote = couponQuote && couponQuote.couponStatus !== 'none'
     && !['price_not_fixed', 'services_not_found'].includes(couponQuote.reason ?? '')
     ? couponQuote : null;

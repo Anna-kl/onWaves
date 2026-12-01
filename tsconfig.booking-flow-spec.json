@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/profile-ba/components/booking-contact-modal/booking-contact-modal.component.spec.ts",
+    "src/app/profile-ba/components/confirm-record/confirm-record-discounts.spec.ts",
+    "src/app/profile-ba/components/confirm-record/confirm-record-success.spec.ts",
+    "src/app/profile-ba/components/booking-success/booking-success.component.spec.ts",
+    "src/app/profile-ba/helpers/booking-price.spec.ts",
+    "src/app/profile-ba/helpers/visit-source.spec.ts",
+    "src/app/profile-ba/notes/ba-notes/booking-journal.spec.ts",
+    "src/services/promo-seats-booking.spec.ts",
+    "src/test.ts", "src/polyfills.ts", "src/**/*.d.ts"
+  ]
+}

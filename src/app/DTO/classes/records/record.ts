@@ -1,6 +1,7 @@
 import {subGroup} from "../../views/services/IViewSubGroups";
 import {IOptionsRecord} from "./optionsRecord";
 import {IRecordLocation} from "./recordLocation";
+import type { VisitSource } from '../../../profile-ba/helpers/visit-source';
 
 export interface Record {
   id?: string;
@@ -8,6 +9,7 @@ export interface Record {
   services: subGroup[];
   durationOverrideMinutes?: number;
   comment?: string;
+  visitSource?: VisitSource;
   start: string;
   clientId?: string;
   options?: IOptionsRecord;
@@ -20,6 +22,7 @@ export interface Record {
    */
   useWelcomeCoupon?: boolean;
   expectedCouponDiscount?: number | null;
+  expectedWelcomePolicyVersion?: number;
   /** Занять место акции мастера. Место, право и сумму проверяет сервер. */
   usePromoSeat?: boolean;
   promoCampaignCode?: string;
@@ -29,6 +32,7 @@ export interface Record {
   expectedPrizeVersion?: number | null;
   expectedPrizeQuoteVersion?: string | null;
   expectedPayableAmount?: number | null;
+  confirmedPayableAmount?: number;
   reviewRewardCouponIds?: string[];
   reviewRewardQuoteVersion?: string;
   /**

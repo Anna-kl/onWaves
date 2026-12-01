@@ -31,6 +31,22 @@ describe('Подтверждение скидки авторизованным �
     component.onConfirm();
     expect(component.submitRecord.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ useWelcomeCoupon: true, expectedCouponDiscount: 500 }));
   });
+  it('передаёт в быструю форму обе скидки, вошедшие в предварительные 5 900 ₽', () => {
+    const guestCoupon = { ...quote, couponStatus: 'login_required', discountAmount: 0 };
+    Object.assign(component, {
+      profile: null, welcomeQuote: guestCoupon, dayId: 'day', dayChoose: new Date(2026, 11, 5, 10),
+      promoQuote: { status: 'login_required', campaignCode: 'biryukova', recordAmount: 8000,
+        promoDiscount: 1600, couponDiscount: 500, payableAmount: 5900, coupon: guestCoupon },
+      openBookingContactModal: jasmine.createSpy('openBookingContactModal'),
+    });
+
+    expect(component.priceSummary.payable).toBe(5900);
+    component.onConfirm();
+    expect(component.openBookingContactModal.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({
+      useWelcomeCoupon: true, expectedCouponDiscount: 500, usePromoSeat: true, expectedPromoDiscount: 1600,
+      confirmedPayableAmount: 5900,
+    }));
+  });
   it('передаёт серверную версию индивидуального правила', () => {
     component.welcomeQuote = { ...quote, policyId: 'policy', policyVersion: 3 };
     component.onConfirm();

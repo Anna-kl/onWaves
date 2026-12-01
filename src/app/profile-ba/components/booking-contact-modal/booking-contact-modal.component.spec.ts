@@ -152,7 +152,10 @@ describe('BookingContactModalComponent coupon already used', () => {
 
   it('сохраняет цену и купон в DOM успешной записи', () => {
     component.priceSummary = bookingPrice([], quote, null);
-    saveRecord.and.returnValue(of({ code: 201, message: '', data: {} }));
+    saveRecord.and.returnValue(of({ code: 201, message: '', data: { bookingPrice: {
+      originalAmount: 2000, payableAmount: 1700, promoDiscount: 0, couponDiscount: 300, masterDiscount: 0,
+      prizeDiscount: 0, reviewRewardDiscount: 0, onwavesPays: 300, amountIsFrom: false,
+    } } }));
     component.submit();
     fixture.detectChanges();
     const price = fixture.nativeElement.querySelector('.booking-done app-booking-price');
@@ -163,7 +166,7 @@ describe('BookingContactModalComponent coupon already used', () => {
   });
 
   it('объясняет отказ в DOM, не отправляет запись автоматически и блокирует смену номера после регистрации', () => {
-    component.priceSummary = bookingPrice([], quote, null);
+    component.priceSummary = bookingPrice([], { ...quote, couponStatus: 'available' }, null);
     saveRecord.and.returnValue(of(refusedBody()));
     component.submit();
     fixture.detectChanges();
@@ -182,5 +185,35 @@ describe('BookingContactModalComponent coupon already used', () => {
     expect(component.record.expectedCouponDiscount).toBe(200);
     expect(component.step).toBe('form');
     expect(saveRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it('после быстрой сессии проверяет обе скидки и подтверждает изменившийся итог отдельным кликом', () => {
+    component.record.usePromoSeat = true;
+    component.record.expectedPromoDiscount = 1600;
+    component.record.expectedCouponDiscount = 500;
+    component.record.confirmedPayableAmount = 5900;
+    const adjusted = { originalAmount: 8100, payableAmount: 6000, promoDiscount: 1600, couponDiscount: 500,
+      masterDiscount: 0, prizeDiscount: 0, reviewRewardDiscount: 0, onwavesPays: 2100, amountIsFrom: false };
+    const captured: Record[] = [];
+    component.priceSummary = { original: 8000, payable: 5900, promo: 1600, coupon: 500,
+      pending: true, isFrom: false, notice: null, termsPath: null };
+    saveRecord.and.callFake((_id, record: Record) => {
+      captured.push({ ...record });
+      return of(captured.length === 1
+        ? { code: 409, data: { reason: 'price_changed', bookingPrice: adjusted } }
+        : { code: 201, data: { bookingPrice: adjusted } });
+    });
+
+    component.submit();
+
+    expect(captured).toEqual([jasmine.objectContaining({
+      clientId: 'user-1', usePromoSeat: true, useWelcomeCoupon: true, confirmedPayableAmount: 5900,
+    })]);
+    expect(component.displayedPrice.payable).toBe(6000);
+    expect(component.step).toBe('form');
+    component.submit();
+    expect(captured[1].confirmedPayableAmount).toBe(6000);
+    expect(component.step).toBe('done');
+    expect(component.displayedPrice).toEqual(jasmine.objectContaining({ promo: 1600, coupon: 500, payable: 6000 }));
   });
 });

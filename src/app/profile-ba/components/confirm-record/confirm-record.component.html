@@ -290,7 +290,7 @@
                 [disabled]="saveInProgress || quoteLoading || !!quoteError || prizeBlocked || rewardQuoteBlocksBooking"
                 style="max-width: 200px;"
                 (click)="onConfirm()">
-                {{ saveInProgress ? 'Отправка…' : quoteLoading || rewardQuoteLoading ? 'Проверяем стоимость…' : quoteError ? 'Проверьте стоимость' : prizeBlocked ? 'Запись недоступна' : prizeAwardId ? (priceSummary.payable === 0 ? 'Записаться бесплатно' : 'Записаться за ' + formatRub(priceSummary.payable)) : promoPhoneRequired ? 'Подтвердить телефон' : 'Далее' }}
+                {{ bookingActionLabel }}
               </button>
             </div>
             <div class="around_1024-beetween_large сommunication" *ngIf="getStatusConfirm()">

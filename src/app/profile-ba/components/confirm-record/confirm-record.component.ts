@@ -65,7 +65,7 @@ import {
   clearCalculatorHandoff,
   readCalculatorHandoff,
 } from '../../helpers/calculator-handoff';
-import { clearVisitSource, readVisitSource, visitSourceComment } from '../../helpers/visit-source';
+import { clearVisitSource, readVisitSource } from '../../helpers/visit-source';
 import {
   BOOKING_TIMEZONE,
   fromCalendarDateTime,
@@ -73,7 +73,9 @@ import {
 } from '../../helpers/booking-date';
 import { bookingSelectionKey } from '../../helpers/booking-storage';
 import { bookingHours, bookingServiceIds, loadBookingServices } from '../../helpers/booking-service-selection';
-import { BookingPrice, bookingPrice, bookingPrizeIssue, bookingPrizePrice, couponDiscount } from '../../helpers/booking-price';
+import { BookingPrice, SavedBookingPrice, bookingCouponDiscount, bookingPrice, bookingPrizeIssue, bookingPrizePrice, couponDiscount, withSavedBookingPrice } from '../../helpers/booking-price';
+import { CurrencyType } from 'src/app/DTO/enums/currencyType';
+import { ServicePriceUnit } from 'src/app/DTO/enums/servicePriceUnit';
 import { BookingSuccessDetails, bookingSuccessDetails } from '../../helpers/booking-success';
 import { ReviewRewardCoupon, ReviewRewardsQuote } from 'src/app/DTO/views/promo/review-rewards';
 import { ReviewRewardsService } from 'src/services/review-rewards.service';
@@ -125,9 +127,12 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   private rewardProfileId: string | null = null;
   private rewardWalletSub?: Subscription;
   private rewardQuoteSub?: Subscription;
+  private changedPrice: SavedBookingPrice | null = null;
+  bookingSlotUnavailable = false;
+  private bookingAttempt?: { key: string; id: string };
 
   get priceSummary(): BookingPrice {
-    const price = this.prizeQuote?.status === 'available'
+    let price = this.prizeQuote?.status === 'available'
       ? bookingPrizePrice(this.prizeQuote, this.couponRefusal)
       : bookingPrice(this.chooseServices, this.welcomeQuote, this.promoQuote, this.applyWelcome, this.businessProfile?.link);
     const campaignCode = this.promoQuote?.campaignCode;
@@ -137,12 +142,14 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
         && publication.sourceType === 'promo_seats' && publication.content.schemaVersion === 1
         && publication.facts.seats?.code === campaignCode)?.termsUrl || null;
     }
-    price.notice = this.couponRefusal || this.promoRefusal || price.notice;
     if (this.rewardQuote) {
       price.payable = this.rewardQuote.clientPayableKopecks / 100;
       price.reviewRewardDiscount = this.rewardQuote.discountKopecks / 100;
       price.isFrom = false;
     }
+    const savedPrice = this.record?.options?.bookingPrice ?? this.changedPrice;
+    if (savedPrice) price = withSavedBookingPrice(price, savedPrice);
+    price.notice = this.couponRefusal || this.promoRefusal || price.notice;
     return price;
   }
   protected readonly formatRub = formatRub;
@@ -189,6 +196,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       case 'promo_not_started': return 'Запись по акции ещё не открылась.';
       case 'promo_seats_exhausted': return 'Места по акции закончились.';
       case 'promo_already_used': return 'На этот номер телефона уже занято место.';
+      case 'promo_visit_count_required': return 'Проверьте число подтверждённых визитов по записи через OnWaves.';
       case 'promo_ended': return 'Акция закончилась.';
       case 'promo_visit_too_early':
       case 'promo_visit_too_late': return 'Выберите дату визита в пределах срока акции.';
@@ -255,13 +263,13 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
 
   /** Сервер сообщил, что скидка может быть применена (для гостя — после входа). */
   get welcomeOffered(): boolean {
-    return couponDiscount(this.welcomeQuote) > 0;
+    return this.welcomeDiscount > 0;
   }
   get welcomeApplies(): boolean {
     return this.welcomeOffered && this.applyWelcome;
   }
   get welcomeDiscount(): number {
-    return couponDiscount(this.welcomeQuote);
+    return bookingCouponDiscount(this.welcomeQuote, this.promoQuote);
   }
   /** Подсказка, почему скидки нет (только понятные клиенту случаи). */
   get welcomeHint(): string | null {
@@ -438,6 +446,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   }
 
   toggleWelcome(): void {
+    this.changedPrice = null;
     this.applyWelcome = !this.applyWelcome;
     this.onToggleWelcome();
   }
@@ -473,6 +482,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   }
 
   refreshRewardsQuote(): void {
+    this.changedPrice = null;
     this.rewardQuoteSub?.unsubscribe();
     this.rewardQuote = null;
     this.rewardQuoteError = '';
@@ -537,6 +547,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     const key = `${masterId}|${ids.join(',')}|${this._welcome.isLoggedIn}|${clientId ?? ''}|${dayId ?? ''}|${explicitAward ?? ''}|${this.selectedPromoCampaign ?? ''}`;
     if (key === this.quoteKey) return;
     this.quoteKey = key;
+    this.changedPrice = null;
+    this.bookingSlotUnavailable = false;
     this.quoteSub?.unsubscribe();
     this.rewardQuoteSub?.unsubscribe();
     this.rewardQuote = null;
@@ -1018,6 +1030,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
    */
   /** Очистка локального состояния после успешного создания записи (201 / 202). */
   private resetStateAfterRecordCreated(): void {
+    this.bookingAttempt = undefined;
     clearCalculatorHandoff();
     clearVisitSource();
     this.handoffCache = null;
@@ -1061,6 +1074,10 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       return;
     }
     if (this.ultrasoundUnavailable || this.profilePromoUnavailable) return;
+    if (this.bookingSlotUnavailable) {
+      this.goToCalendar();
+      return;
+    }
     if (this.promoPhoneRequired) {
       const modal = this.modalService.open(ModalRegisterComponent, { centered: true });
       // Первое окно закрывается при переходе к PIN. Готовый вход меняет профиль в NgRx.
@@ -1089,16 +1106,16 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const price = this.priceSummary;
     const record = {
-      id: this.prizeRecordId ?? uuidv4(),
       daysOfScheduleId: this.dayId,
       isRemandDay: this.IsRemandDay,
       isRemandHours: this.IsRemandHours,
       start: this.dayChoose ? `${this.dayChoose.getHours()}:${this.dayChoose.getMinutes()}:00` : null,
       comment: this.recordComment(),
+      visitSource: readVisitSource() ?? { ref: null, utm: {} },
       services: this.chooseServices,
       clientId: this.profile?.id,
-      serverTime: new Date().toLocaleString(),
       useWelcomeCoupon: this.prizeAwardId ? undefined : (this.welcomeApplies ? true : undefined),
       expectedCouponDiscount: this.prizeAwardId ? undefined : (this.welcomeApplies ? this.welcomeDiscount : undefined),
       expectedWelcomePolicyVersion: this.welcomeApplies ? this.welcomeQuote?.policyVersion : undefined,
@@ -1109,11 +1126,21 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       expectedPrizeVersion: this.prizeAwardId ? this.prizeVersion : undefined,
       expectedPrizeQuoteVersion: this.prizeAwardId ? this.prizeQuote?.quoteVersion : undefined,
       expectedPayableAmount: this.prizeAwardId ? this.prizeQuote?.payableAmount
-        : this.promoApplies && (this.promoQuote?.exclusive || this.promoQuote?.requireVerifiedPhone) ? this.promoQuote.payableAmount : undefined,
+        : this.promoApplies && (this.promoQuote?.exclusive || this.promoQuote?.requireVerifiedPhone) ? this.promoTotal?.pay : undefined,
+      confirmedPayableAmount: !price.unpriced && !price.isFrom && this.chooseServices.every(service => {
+        const servicePrice = service.price;
+        return !isHourly(service) && servicePrice?.price != null && !servicePrice.isRange &&
+          (servicePrice.currencyType == null || servicePrice.currencyType === CurrencyType.RUB) &&
+          (servicePrice.priceUnit == null || servicePrice.priceUnit === ServicePriceUnit.Service ||
+            servicePrice.priceUnit === ServicePriceUnit.Piece);
+      }) ? price.payable : undefined,
       reviewRewardCouponIds: this.rewardQuote?.discountKopecks ? this.selectedRewardIds : undefined,
       reviewRewardQuoteVersion: this.rewardQuote?.discountKopecks ? this.rewardQuote.version : undefined,
       location: this.buildLocation(),
     } as Record;
+    const attemptKey = JSON.stringify(record);
+    if (this.bookingAttempt?.key !== attemptKey) this.bookingAttempt = { key: attemptKey, id: uuidv4() };
+    record.id = this.prizeRecordId ?? this.bookingAttempt.id;
     if (this.prizeAwardId && record.id) {
       this.prizeRecordId = record.id;
       if (this.businessProfile?.link) {
@@ -1298,6 +1325,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
           this.onPrizeConflict(String(result.data.reason), result.message);
           return;
         }
+        if (result.code === 409 && this.handleBookingConflict(result)) return;
         if (result.code === 409 && result.data?.couponReason) {
           this.onCouponRefused(result);
           return;
@@ -1309,9 +1337,9 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
         if (result.code === 201 || result.code === 202) {
           this._welcome.invalidateMine();
           clearPrizeDraft();
-          const priceSummary = { ...this.priceSummary, pending: false, notice: null };
+          const priceSummary = withSavedBookingPrice(this.priceSummary, result.data?.bookingPrice);
           const appliedRewards = result.data?.reviewRewards as ReviewRewardsQuote | undefined;
-          if (appliedRewards) {
+          if (!result.data?.bookingPrice && appliedRewards) {
             priceSummary.payable = appliedRewards.clientPayableKopecks / 100;
             priceSummary.reviewRewardDiscount = appliedRewards.discountKopecks / 100;
           }
@@ -1357,6 +1385,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
           this.onRewardQuoteChanged(reason);
         } else if (this.prizeAwardId && body?.data?.reason) {
           this.onPrizeConflict(String(body.data.reason), body.message);
+        } else if (err?.status === 409 && this.handleBookingConflict(body)) {
+          return;
         } else if (err?.status === 409 && body?.data?.couponReason) {
           this.onCouponRefused(body);
         } else if (err?.status === 409 && body?.data?.promoReason) {
@@ -1369,11 +1399,44 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       } });
   }
 
+  private handleBookingConflict(result: { message?: string; data?: any }): boolean {
+    if (result.data?.reason === 'price_changed' && result.data.bookingPrice) {
+      this.changedPrice = result.data.bookingPrice;
+      this.promoRefusal = result.message || 'Цена изменилась. Проверьте сумму и подтвердите запись.';
+      return true;
+    }
+    if (result.data?.reason === 'slot_unavailable') {
+      this.bookingSlotUnavailable = true;
+      this.promoRefusal = result.message || 'Выберите другое время записи.';
+      return true;
+    }
+    if (result.data?.reason === 'price_unavailable') {
+      this.bookingSlotUnavailable = true;
+      this.promoRefusal = result.message || 'Проверьте цену и выберите услугу заново.';
+      return true;
+    }
+    return false;
+  }
+
+  get bookingActionLabel(): string {
+    if (this.saveInProgress) return 'Отправка…';
+    if (this.quoteLoading || this.rewardQuoteLoading) return 'Проверяем стоимость…';
+    if (this.quoteError) return 'Проверьте стоимость';
+    if (this.bookingSlotUnavailable) return 'Изменить выбор';
+    if (this.prizeBlocked) return 'Запись недоступна';
+    if (this.promoPhoneRequired) return 'Подтвердить телефон';
+    if (this.changedPrice || this.promoRefusal || this.couponRefusal) return 'Подтвердить запись';
+    if (this.prizeAwardId) return this.priceSummary.payable === 0
+      ? 'Записаться бесплатно' : 'Записаться за ' + formatRub(this.priceSummary.payable);
+    return 'Далее';
+  }
+
   /**
    * Сервер не применил скидку и запись не создал. Показываем актуальный расчёт и причину:
    * при смене суммы клиент подтверждает новую, иначе скидка снимается и запись оформляется без неё.
    */
   private onCouponRefused(result: { message?: string; data?: any }): void {
+    this.changedPrice = null;
     const reason = result.data?.couponReason as string;
     const previous = this.welcomeQuote;
     const quote = (result.data?.quote as WelcomeQuote | null | undefined) ?? (previous ? {
@@ -1401,6 +1464,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
    * клиент видит её и подтверждает заново; молча цену не меняем.
    */
   private onPromoRefused(result: { message?: string; data?: any }): void {
+    this.changedPrice = null;
     const quote = result.data?.promoQuote as PromoSeatQuote | null | undefined;
     if (quote?.coupon) {
       this.welcomeQuote = quote.coupon;
@@ -1461,16 +1525,11 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
   /** Комментарий записи: поле на экране + расчёт калькулятора + город/площадь с легаси-формы потолков. */
   private recordComment(): string {
     const current = (this.message ?? '').trim();
-    const source = visitSourceComment(readVisitSource());
     const extras = [
       calculatorHandoffComment(this.calculatorHandoff),
       quoteDraftComment(readCellingsQuoteDraft()),
     ].filter(extra => extra && !current.includes(extra));
-    const body = [current, ...extras].filter(Boolean).join('\n');
-    if (!source || body.includes(source)) {
-      return body;
-    }
-    return [source, body].filter(Boolean).join('\n');
+    return [current, ...extras].filter(Boolean).join('\n');
   }
   getAvatar(avatar?: string | null){
     return resolveAvatarUrl(avatar);

@@ -3,7 +3,6 @@ import {
   captureVisitSource,
   clearVisitSource,
   readVisitSource,
-  visitSourceComment,
 } from './visit-source';
 
 function params(query: string): { get(name: string): string | null } {
@@ -20,10 +19,7 @@ describe('visit source', () => {
 
     const stored = readVisitSource();
     expect(stored?.ref).toBe('M01');
-    expect(stored?.utm['utm_source']).toBe('vk');
-    expect(visitSourceComment(stored)).toBe(
-      '[ref:M01] utm_source=vk utm_medium=ambassador utm_campaign=mary_amb_oct'
-    );
+    expect(stored?.utm).toEqual({ utm_source: 'vk', utm_medium: 'ambassador', utm_campaign: 'mary_amb_oct' });
 
     clearVisitSource();
     expect(readVisitSource()).toBeNull();
@@ -33,6 +29,6 @@ describe('visit source', () => {
     captureVisitSource(params('ref=mary-sugar&utm_source=vk'));
 
     expect(readVisitSource()?.ref).toBeNull();
-    expect(visitSourceComment(readVisitSource())).toBe('utm_source=vk');
+    expect(readVisitSource()?.utm).toEqual({ utm_source: 'vk' });
   });
 });

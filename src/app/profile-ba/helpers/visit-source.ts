@@ -1,7 +1,7 @@
 /**
  * Метка амбассадора и UTM с первой страницы визита.
  * Живут в sessionStorage вкладки, пока запись не создана:
- * шаги воронки query не тащат, а Mary должна увидеть источник в комментарии.
+ * шаги воронки query не тащат. Источник передаётся в запись отдельным полем.
  */
 export interface VisitSource {
   ref: string | null;
@@ -71,24 +71,6 @@ export function readVisitSource(): VisitSource | null {
   } catch {
     return null;
   }
-}
-
-/** Префикс комментария записи. Поля источника в API записи нет. */
-export function visitSourceComment(source: VisitSource | null): string {
-  if (!source) {
-    return '';
-  }
-  const parts: string[] = [];
-  if (source.ref) {
-    parts.push(`[ref:${source.ref}]`);
-  }
-  for (const key of UTM_KEYS) {
-    const value = source.utm[key];
-    if (value) {
-      parts.push(`${key}=${value}`);
-    }
-  }
-  return parts.join(' ');
 }
 
 export function clearVisitSource(): void {

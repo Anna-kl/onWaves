@@ -37,7 +37,8 @@ export class RecordService {
   }
   
   saveRecord(id: string, record: Record, fromMasterCabinet = false){
-    const headers = fromMasterCabinet || record.useWelcomeCoupon || record.usePromoSeat ||
+    const headers = fromMasterCabinet || (record.confirmedPayableAmount != null && record.clientId) ||
+      record.useWelcomeCoupon || record.usePromoSeat ||
       record.prizeAwardId || record.reviewRewardCouponIds?.length ? this.authHeaders() : new HttpHeaders();
     return this.http.post<IResponse>(`${this.url}add-user/${id}`, record, {headers});
   }
