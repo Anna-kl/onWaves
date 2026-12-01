@@ -78,7 +78,7 @@ export class AuthServices {
     return this.http.post<IResponse>(`${this.url}register-email/`, {email}, {headers});
   }
 
-  /** Лёгкая регистрация без SMS-кода: вернёт существующий профиль по телефону или создаст новый. */
+  /** Лёгкая регистрация гостя. Для существующего аккаунта сервер потребует вход по коду. */
   quickRegister(payload: { phone: string; name: string }): Observable<IResponse> {
     return this.http.post<IResponse>(`${this.url}quick-register`, payload);
   }
