@@ -13,9 +13,9 @@ import { IViewScheduleBA, VisitPayment } from '../../../DTO/views/schedule/IView
 import {RecordStatus} from "../../../DTO/enums/recordStatus";
 import {IViewDateSchedule} from "../../../DTO/requests/IViewDateSchedule";
 import {ISendRecord} from "../../../DTO/requests/ISendRecord";
-import { UTCToLocale, formatDateToString, localToUTC, toLocale, toLocaleTime} from "../../../../helpers/dateUtils/dateUtils";
+import { UTCToLocale, formatDateToString, localToUTC, parseDotDate, toLocale, toLocaleTime} from "../../../../helpers/dateUtils/dateUtils";
 import {NotesService} from "../notes-events.service";
-import {catchError, firstValueFrom, map, Observable, of, Subscription, take} from "rxjs";
+import {catchError, firstValueFrom, map, Observable, of, shareReplay, Subscription, take, tap} from "rxjs";
 import {isPlatformBrowser, Location} from '@angular/common';
 import {getHours, getHoursString, getMinutes,
   getDays} from "../../../../helpers/common/timeHelpers";
@@ -171,6 +171,7 @@ export class BANotesComponent implements OnInit, OnDestroy {
         }
         this.timeModalRef?.close();
         this.getListSchedule();
+        this._events.refreshCalendar();
         this.showSuccess();
       },
       error: () => {
@@ -186,6 +187,17 @@ export class BANotesComponent implements OnInit, OnDestroy {
 
   @ViewChild('timeModal') timeModal!: TemplateRef<unknown>;
   @ViewChild('rescheduleModal') rescheduleModal!: TemplateRef<unknown>;
+  @ViewChild('visitDrawer') visitDrawer!: TemplateRef<unknown>;
+  private drawerVisitId = '';
+  private drawerRef?: NgbModalRef;
+  drawerSwipeY: number | null = null;
+  readonly drawerStatus: Partial<Record<RecordStatus, string>> = {
+    [RecordStatus.Created]: 'Не подтверждено',
+    [RecordStatus.Confirm]: 'Ждём встречи',
+    [RecordStatus.Success]: 'Выполнено',
+    [RecordStatus.Pending]: 'Ожидает завершения',
+    [RecordStatus.InWork]: 'В процессе',
+  };
   rescheduleRecord: IViewScheduleBA | null = null;
   rescheduleDay: IChooseDayOfCalendar | null = null;
   rescheduleChoice: IChooseDayOfCalendar | null = null;
@@ -257,6 +269,8 @@ getAllTimeWorking(time: number) {
   private profile: IViewBusinessProfile | null  = null;
   protected profileId = '';
   private unsubsribe$: Subscription|null = null;
+  readonly weekView$ = this._events.weekView;
+  readonly useOverview$ = this._events.useOverview;
   constructor(private _apiSchedule: ScheduleService,
               private _events: NotesService,
               private router: Router,
@@ -292,10 +306,15 @@ getAllTimeWorking(time: number) {
     if (!this.profileId) return;
     const send = {dateRequest: localToUTC(this.today)} as IViewDateSchedule;
     this.schedules$ = this._apiSchedule.getProfileScheduleBA(this.profileId, send, true).pipe(
+      tap(rows => {
+        const opened = this.findVisit(rows);
+        if (opened) this.onScheduleSeenNew(opened);
+      }),
       catchError(() => {
         this.scheduleLoadError = true;
         return of(null);
       }),
+      shareReplay({ bufferSize: 1, refCount: true }),
     );
   
   }
@@ -324,6 +343,7 @@ getAllTimeWorking(time: number) {
             this.getListSchedule();
             this.getListScheduleCanceled();
           }
+          this._events.refreshCalendar();
         } else {
           this.cancelErrors[sch.recordId] = res.message || 'Не удалось обновить запись.';
         }
@@ -377,12 +397,16 @@ getAllTimeWorking(time: number) {
   protected RecordStatus = RecordStatus;
 
   async ngOnInit(): Promise<void> {
+    this._events.visitToOpen.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(visit => this.openVisitDrawer(visit));
 
     this._events.recordId.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
-      if (result)
-              setTimeout(() => {
-          this.openOnly(result)
-        }, 300);
+      if (!result || !isPlatformBrowser(this.platformId)) return;
+      const date = parseDotDate(this.route.snapshot?.queryParamMap.get('date') ?? '') ?? this.today;
+      this.visitOpenTimer = setTimeout(() => {
+        this.openOnly(result);
+        if (this.visitDrawer) this.openVisitDrawer({ date, id: result });
+      });
     });
     if (isPlatformBrowser(this.platformId)) {
       document.getElementById('top')?.scrollIntoView(true);
@@ -393,6 +417,7 @@ getAllTimeWorking(time: number) {
         this.today = res.date;
         this.getListSchedule();
       }
+      this.dayId = res.dayId;
       if (res.dayId) {
         this.today = res.date!;
         this.dayId = res.dayId;
@@ -414,6 +439,54 @@ getAllTimeWorking(time: number) {
 
   }
 
+  findVisit(schedules: IViewScheduleBA[]): IViewScheduleBA | undefined {
+    return schedules.find(record => record.recordId === this.drawerVisitId);
+  }
+
+  visitServiceNames(record: IViewScheduleBA): string {
+    return record.services?.map(service => service.name).filter(Boolean).join(', ') || 'Услуга';
+  }
+
+  hasDrawerPaymentMethods(): boolean {
+    return !!this.profile?.paymentMethods?.length;
+  }
+
+  startDrawerSwipe(event: PointerEvent): void {
+    if (event.pointerType === 'mouse') return;
+    this.drawerSwipeY = event.clientY;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  endDrawerSwipe(event: PointerEvent): void {
+    if (this.drawerSwipeY !== null && event.clientY - this.drawerSwipeY > 50) this.drawerRef?.dismiss();
+    this.drawerSwipeY = null;
+  }
+
+  private visitOpenTimer?: ReturnType<typeof setTimeout>;
+
+  private openVisitDrawer(visit: { date: Date; id: string; trigger?: HTMLElement }): void {
+    if (this.drawerRef || !isPlatformBrowser(this.platformId)) return;
+    this.today = visit.date;
+    this.drawerVisitId = visit.id;
+    this.openOnly(visit.id);
+    this.getListSchedule();
+    const opener = visit.trigger ?? document.activeElement;
+    const drawer = this.modalService.open(this.visitDrawer, {
+      ariaLabelledBy: 'visit-drawer-title',
+      windowClass: 'booking-week-drawer',
+      backdropClass: 'booking-week-backdrop',
+    });
+    this.drawerRef = drawer;
+    drawer.hidden.pipe(take(1)).subscribe(() => {
+      this.drawerRef = undefined;
+      this.drawerVisitId = '';
+      this.drawerSwipeY = null;
+      const target = opener instanceof HTMLElement && opener.isConnected
+        ? opener : document.querySelector<HTMLButtonElement>('.notes-mode [aria-pressed="true"]');
+      target?.focus({ preventScroll: true });
+    });
+  }
+
   isAddRecord(): boolean {
     let today = new Date();
     return this.today >= new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0,0,0);
@@ -433,6 +506,7 @@ getAllTimeWorking(time: number) {
               if (status === RecordStatus.Success && this.visitPayment(sch)) {
                 this.getListSchedule();
               }
+              this._events.refreshCalendar();
             }
           });
     }
@@ -456,8 +530,10 @@ getAllTimeWorking(time: number) {
   trackByFn: any;
 
   ngOnDestroy(): void {
+    clearTimeout(this.visitOpenTimer);
     this.unsubsribe$?.unsubscribe();
     this.dismissReschedule();
+    this.drawerRef?.dismiss();
   }
 
   pendingWhen(pending: IPendingReschedule | null | undefined): string {
@@ -502,6 +578,7 @@ getAllTimeWorking(time: number) {
         return;
       }
       sch.pendingReschedule = null;
+      this._events.refreshCalendar();
       this.messageService.add({ severity: 'success', summary: 'Оставили прежнее время', detail: 'Клиенту отправили уведомление', life: 5000 });
     });
   }

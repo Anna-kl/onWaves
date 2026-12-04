@@ -6,8 +6,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { select, Store } from '@ngrx/store';
 import {
-  BehaviorSubject, EMPTY, Observable, ReplaySubject, combineLatest, expand, filter, from, fromEvent, map, merge, mergeMap, of, scan,
-  shareReplay, startWith, switchMap, take, tap, throttleTime, timer,
+  BehaviorSubject, EMPTY, Observable, ReplaySubject, Subject, catchError, combineLatest, expand, filter, from, fromEvent, map, merge, mergeMap, of, scan,
+  shareReplay, startWith, switchMap, take, tap, throttleTime, timeout, timer,
 } from 'rxjs';
 import { ProfileService } from '../../services/profile.service';
 import { selectProfileMainClient } from '../ngrx-store/mainClient/store.select';
@@ -25,6 +25,12 @@ import { HOME_GROUP_LABEL, HOME_GROUPS, HomeGroup } from './home/home-showcase.c
 import { GiveawayCampaign, GiveawayLoad } from '../DTO/views/giveaway/giveaway';
 import { GiveawaysService } from '../../services/giveaways.service';
 import { PromoSeatsService } from '../../services/promo-seats.service';
+import { MediaFeedLauncher } from '../common/modals/card-detail-modal/media-feed-launcher.service';
+import { FeedWork } from '../common/modals/card-detail-modal/media-feed.model';
+import { FALLBACK_VIDEO_POSTER } from 'src/helpers/common/media.helpers';
+import { PortfolioInteractionsService } from 'src/services/portfolio-interactions.service';
+import { PostService } from 'src/services/posts.service';
+import { VerifiedReviewsService } from 'src/services/verified-reviews.service';
 
 type GroupFilter = 'all' | HomeGroup;
 
@@ -42,7 +48,7 @@ const FEED_PAGE = 6;
   templateUrl: './main-page.component.html',
   styleUrls: ['./main-page.component.scss'],
   providers: [
-    ProfileService, BackendService, DictionaryService, HomeShowcaseService, PromotionPublicationsService,
+    ProfileService, BackendService, DictionaryService, HomeShowcaseService, PromotionPublicationsService, PostService,
     { provide: INCLUDE_HOME_CARD_OFFERS, useValue: true },
   ]
 })
@@ -90,6 +96,8 @@ export class MainPageComponent implements OnInit, AfterViewInit {
   readonly expandedPosts = new Set<string>();
   private measureQueued = false;
   @ViewChildren('postText') private postTexts?: QueryList<ElementRef<HTMLElement>>;
+  @ViewChildren('publicCountCard') private publicCountCards!: QueryList<ElementRef<HTMLElement>>;
+  readonly publicCounts: Partial<Record<string, number>> = {};
 
   private categories: ICategory[] = [];
 
@@ -104,19 +112,27 @@ export class MainPageComponent implements OnInit, AfterViewInit {
               private router: Router,
               private dictionary: DictionaryService,
               private showcase: HomeShowcaseService,
+              private mediaFeed: MediaFeedLauncher,
               private analytics: AnalyticsService,
               private giveaways: GiveawaysService,
               private promoSeats: PromoSeatsService,
+              private portfolioInteractions: PortfolioInteractionsService,
+              private posts: PostService,
+              private reviews: VerifiedReviewsService,
               private destroyRef: DestroyRef,
               private zone: NgZone,
               @Inject(PLATFORM_ID) platformId: object, @Optional() private publications:PromotionPublicationsService|null=null) {
     this.isBrowser = isPlatformBrowser(platformId);
   }
 
-  /** Закреплённый пост розыгрыша уступает публикации home_featured. */
-  readonly hasPublicationFeatured$ = (this.publications?.state$ ?? of<PublicationBatch>({ items: [], managedSources: [] })).pipe(
-    map(state => state.items.some(item => item.content.placements.includes('home_featured'))),
-  );
+  readonly homePublications$ = this.publications?.state$ ?? of<PublicationBatch>({ items: [], managedSources: [], failed: false });
+
+  showLegacyGiveaway(state: PublicationBatch): boolean {
+    const campaign = this.giveaway.value;
+    // The publisher emits an empty initial state before it knows whether it owns this placement.
+    return state.failed !== undefined && !!campaign && !state.items.some(item => item.content.placements.includes('home_featured')
+      || (item.facts.giveaway?.code === campaign.code && item.content.placements.includes('home')));
+  }
 
   ngOnInit(): void {
     this.dictionary.getMainCategories().pipe(take(1)).subscribe(result => {
@@ -139,6 +155,7 @@ export class MainPageComponent implements OnInit, AfterViewInit {
     if (this.isBrowser) {
       this.postTexts?.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.queueMeasure());
       this.queueMeasure();
+      this.watchPublicCounts();
     }
     // Лента — десятки запросов к альбомам. Грузим, только когда до неё почти долистали,
     // и только в браузере: серверному рендеру и первому экрану они не нужны.
@@ -162,6 +179,56 @@ export class MainPageComponent implements OnInit, AfterViewInit {
     }, { rootMargin: '600px 0px' });
     this.feedObserver.observe(this.feedAnchor.nativeElement);
     this.destroyRef.onDestroy(() => this.feedObserver?.disconnect());
+  }
+
+  private watchPublicCounts(): void {
+    const requests = new Subject<string>();
+    const requested = new Set<string>();
+    requests.pipe(
+      mergeMap(key => this.readPublicCount(key).pipe(
+        timeout(8000),
+        filter(total => Number.isSafeInteger(total) && total >= 0),
+        map(total => ({ key, total })),
+        catchError(() => EMPTY),
+      ), 4),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ key, total }) => this.zone.run(() => { this.publicCounts[key] = total; }));
+
+    const request = (target: HTMLElement) => {
+      const key = target.dataset['publicCount'];
+      if (!key || requested.has(key)) return;
+      requested.add(key);
+      requests.next(key);
+    };
+    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer?.unobserve(entry.target);
+        request(entry.target as HTMLElement);
+      }
+    }, { rootMargin: '180px 0px' }) : undefined;
+
+    let observed = new Set<HTMLElement>();
+    this.publicCountCards.changes.pipe(startWith(null), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const cards = new Set(this.publicCountCards.map(ref => ref.nativeElement));
+      for (const card of observed) {
+        if (!cards.has(card)) observer?.unobserve(card);
+      }
+      for (const card of cards) {
+        if (observed.has(card)) continue;
+        if (observer) observer.observe(card);
+        else request(card);
+      }
+      observed = cards;
+    });
+    this.destroyRef.onDestroy(() => observer?.disconnect());
+  }
+
+  private readPublicCount(key: string): Observable<number> {
+    const [kind, id] = key.split(':');
+    if (kind === 'review') return this.reviews.publicPage(id, 0, 1).pipe(map(page => page.total));
+    if (kind === 'album') return this.portfolioInteractions.read(id).pipe(map(state => state.total));
+    return this.posts.getComments(id).pipe(map(comments => comments.length));
   }
 
   private initShowcase(): void {
@@ -327,6 +394,23 @@ export class MainPageComponent implements OnInit, AfterViewInit {
 
   showMoreFeed(): void {
     this.feedLimit += FEED_PAGE;
+  }
+
+  mediaPoster(poster: string | null): string { return poster || FALLBACK_VIDEO_POSTER; }
+
+  openMediaFeed(item: HomeFeedItem, feed: HomeFeedItem[]): void {
+    const works = feed.filter(work => work.kind !== 'post' && !work.isContest && work.media).map((work): FeedWork => {
+      const url = work.originalMedia || work.media;
+      return {
+        key: work.source + ':' + work.id, source: work.source, discussionId: work.id,
+        master: { id: work.master.id, slug: work.master.link, name: work.master.name, city: work.master.place, canBook: work.master.bookingEnabled },
+        card: {
+          id: work.id, albumId: '', name: '', caption: work.text, description: work.text, serviceIds: work.serviceIds,
+          imageUrl: url, mediaUrl: url, previewUrl: work.media, thumbUrl: work.poster || undefined, isVideo: work.kind === 'video',
+        },
+      };
+    });
+    this.mediaFeed.open({ works, key: item.source + ':' + item.id, title: 'Лента мастеров' });
   }
 
   avatarFailed(id: string): void {

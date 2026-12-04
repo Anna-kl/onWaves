@@ -3,11 +3,17 @@ import {
   AfterViewInit, Component, ElementRef, Inject, Input, OnChanges, OnDestroy, PLATFORM_ID, SimpleChanges,
 } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { GiveawayCampaign, GiveawayLoad, GiveawayPrizePublic } from '../DTO/views/giveaway/giveaway';
+import { GiveawayCampaign, GiveawayHomeResults, GiveawayLoad, GiveawayPrizePublic } from '../DTO/views/giveaway/giveaway';
 import { bannerVisible, formatMsk, giveawayHasVk, giveawayHasWebsite, prizeDeadline } from '../../helpers/giveaway';
 import { keepAmountsIntact } from '../../helpers/giveaway-copy';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GiveawayFeaturedPostComponent } from './giveaway-featured-post.component';
+
+/** Presentation supplied by the contest publication, not a new giveaway API contract. */
+export interface GiveawayCommentEntry {
+  publicationUrl: string;
+  couponTerms: string;
+}
 
 @Component({
   selector: 'app-giveaway-banner',
@@ -19,6 +25,7 @@ import { GiveawayFeaturedPostComponent } from './giveaway-featured-post.componen
 export class GiveawayBannerComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() load: GiveawayLoad<GiveawayCampaign> | null = null;
   @Input() variant: 'home' | 'master' = 'home';
+  @Input() commentEntry: GiveawayCommentEntry | null = null;
 
   private viewed = false;
   private viewedCode: string | null = null;
@@ -34,13 +41,42 @@ export class GiveawayBannerComponent implements OnChanges, AfterViewInit, OnDest
   get campaign(): GiveawayCampaign | null {
     return this.load?.kind === 'ready' ? this.load.value : null;
   }
-  get isFeatured(): boolean {return this.variant==='home'&&this.campaign?.featuredPost?.pinned===true;}
+  get homeResults(): GiveawayHomeResults | null {
+    return this.variant === 'home' ? this.campaign?.homeResults ?? null : null;
+  }
+
+  resultPrizeTitle(prize: GiveawayHomeResults['winners'][number]): string {
+    return keepAmountsIntact(prize.prizeTitle.replace(new RegExp(`^${prize.position}-е место\\s*[—–-]\\s*`, 'i'), ''));
+  }
+
+  get isFeatured(): boolean {return !this.commentEntry&&this.variant==='home'&&this.campaign?.featuredPost?.pinned===true;}
 
   get shown(): boolean {
     if (this.load?.kind === 'failed') {
       return true;
     }
+    if (this.commentEntry && this.campaign?.phase === 'draft') return false;
     return bannerVisible(this.campaign, this.variant);
+  }
+
+  get orderedPrizes(): GiveawayPrizePublic[] {
+    return [...(this.campaign?.prizes ?? [])].sort((a, b) => a.position - b.position);
+  }
+
+  get prizeCountLabel(): string {
+    const count = this.orderedPrizes.length;
+    const form = new Intl.PluralRules('ru').select(count);
+    return `${count} ${form === 'one' ? 'призовое место' : form === 'few' ? 'призовых места' : 'призовых мест'}`;
+  }
+
+  get commentStatus(): string {
+    switch (this.campaign?.phase) {
+      case 'active': return 'Участие открыто';
+      case 'scheduled': return 'Скоро начнём';
+      case 'awaiting_results': return 'Подводим итоги';
+      case 'results_published': return 'Итоги опубликованы';
+      default: return '';
+    }
   }
 
   get rulesParagraphs(): string[] {

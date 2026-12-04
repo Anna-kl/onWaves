@@ -25,6 +25,7 @@ import {
   mondayOf,
 } from '../app/DTO/views/schedule/IViewScheduleWeek';
 import { futureSameWeekdays, IClosePlan, planClose } from '../app/DTO/views/schedule/schedule-close';
+import { BookingJournalWeek } from '../app/profile-ba/notes/booking-journal-week';
 
 /** JSON с бэка не приводится к интерфейсу TS: часто PascalCase (.NET), у объекта нет camelCase до нормализации. */
 function pickJson(obj: Record<string, unknown>, camel: string, pascal: string): unknown {
@@ -117,6 +118,17 @@ export class ScheduleService {
   public getProfileScheduleBA(id: string, request: IViewDateSchedule, includeVisitPayment = false){
     return this.http.post<IViewScheduleBA[]>(`${this.baseUrl}schedules/get-ba-schedule/${id}`,
         request, { headers: this.weekHeaders() });
+  }
+
+  getBookingJournalWeek(profileId: string, date?: string, pointId?: string | null): Observable<BookingJournalWeek> {
+    // После записи или переноса из журнала нужен свежий ответ даже при активном transfer cache.
+    const params: Record<string, string> = { _: String(Date.now()) };
+    if (date) params['date'] = date;
+    if (pointId) params['pointId'] = pointId;
+    return this.http.get<BookingJournalWeek>(`${this.baseUrl}schedules/journal-week/${profileId}`, {
+      headers: this.weekHeaders(),
+      params,
+    });
   }
 
   readCalendar(id: string, today: Date){

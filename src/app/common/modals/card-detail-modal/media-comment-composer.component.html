@@ -1,0 +1,17 @@
+<form class="media-composer" (submit)="submit($event)" [attr.aria-busy]="pending">
+  <div class="media-composer__label">
+    <label [for]="inputId">Ваш комментарий</label>
+    <span *ngIf="value.length" [id]="inputId + '-count'">{{ value.length }} / 150</span>
+  </div>
+  <div class="media-composer__field">
+    <textarea #field [id]="inputId" name="comment" [value]="value" (input)="input($event)"
+      placeholder="Напишите комментарий…" maxlength="150" rows="1" [readOnly]="pending"
+      [attr.aria-describedby]="value.length ? inputId + '-count' : null"></textarea>
+    <button type="submit" [disabled]="!value.trim() || pending || disabled"
+      [attr.aria-label]="pending ? 'Отправляем комментарий' : 'Отправить комментарий'"
+      [title]="pending ? 'Отправляем…' : 'Отправить'">
+      <span class="media-composer__pending" *ngIf="pending; else send" aria-hidden="true"></span>
+      <ng-template #send><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></ng-template>
+    </button>
+  </div>
+</form>

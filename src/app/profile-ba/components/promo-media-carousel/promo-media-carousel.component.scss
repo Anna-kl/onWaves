@@ -62,3 +62,17 @@ button:focus-visible { outline: 3px solid $green-light; outline-offset: 1px; }
   .promo-carousel__slide { animation: none; }
   button, .promo-carousel__dot span { transition: none; }
 }
+
+.promo-carousel__photo-open, .offer__photo-open {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  min-height: 44px;
+  border: 1px solid #a4b8bb;
+  padding: 0 14px;
+  border-radius: 24px;
+  color: white;
+  background: #043c48e5;
+  font: inherit;
+}

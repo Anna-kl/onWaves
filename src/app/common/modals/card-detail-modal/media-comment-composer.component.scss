@@ -1,0 +1,22 @@
+:host { display: block; flex: 0 0 auto; min-width: 0; }
+.media-composer { margin: 0; padding: 14px 20px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #ffffff14; background: #122b33; color: #f2f8f8; }
+.media-composer__label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 9px; color: #b5cbcf; font-size: 12px; line-height: 1.5; }
+label { margin: 0; font-weight: 500; }
+.media-composer__label span { font-variant-numeric: tabular-nums; }
+.media-composer__field { display: flex; align-items: flex-end; gap: 4px; padding: 4px; border: 1px solid #6f919b; border-radius: 26px; background: #ffffff08; transition: border-color .15s ease; }
+.media-composer__field:focus-within { border-color: #81dbd8; }
+textarea { display: block; flex: 1; width: 100%; min-width: 0; min-height: 44px; max-height: 112px; margin: 0; padding: 10px 10px 10px 14px; border: 0; border-radius: 22px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 24px; box-sizing: border-box; resize: none; overscroll-behavior: contain; scrollbar-width: thin; }
+textarea::placeholder { color: #b5cbcf; opacity: 1; }
+textarea::-webkit-scrollbar { width: 4px; }
+textarea::-webkit-scrollbar-thumb { background: #5d7d85; border-radius: 4px; }
+textarea::-webkit-scrollbar-button { display: none; }
+textarea:focus { outline: none; }
+textarea:focus-visible { box-shadow: inset 0 0 0 1px #81dbd8; }
+button { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #a0e3dd; color: #043c48; cursor: pointer; transition: background-color .15s ease; }
+button:hover:not(:disabled) { background: #c8f3ee; }
+button:disabled { background: #ffffff10; color: #91aeb5; cursor: default; }
+button:focus-visible { outline: 2px solid #a0e3dd; outline-offset: 3px; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.media-composer__pending { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: composer-spin .8s linear infinite; }
+@keyframes composer-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .media-composer__field, button { transition: none; } .media-composer__pending { animation: none; } }

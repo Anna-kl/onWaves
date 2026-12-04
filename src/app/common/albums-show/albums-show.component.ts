@@ -16,6 +16,8 @@ import { isUpdateRequest } from "../../ngrx-store/update/update.action";
 import { getMediaTitle, MediaCard, toMediaCard, FALLBACK_VIDEO_POSTER } from "../../../helpers/common/media.helpers";
 import { PageMediaCacheService } from '../media-cache/page-media-cache.service';
 import { ProfileService } from '../../../services/profile.service';
+import { MediaFeedLauncher } from '../modals/card-detail-modal/media-feed-launcher.service';
+import { albumWorks } from '../modals/card-detail-modal/media-feed.model';
 
 @Component({
     selector: 'app-albums-show',
@@ -42,6 +44,8 @@ export class AlbumsShowComponent implements OnChanges, OnDestroy {
     @Input() profileId: string | null = null;
     @Input() isEdit: boolean = false;
     @Input() canBook: boolean = false;
+    @Input() masterName?: string | null;
+    @Input() masterCity?: string | null;
 
     constructor(
         private modalService: NgbModal,
@@ -52,7 +56,8 @@ export class AlbumsShowComponent implements OnChanges, OnDestroy {
         private profileDataService: ProfileDataService,
         private store$: Store,
         private pageMediaCache: PageMediaCacheService,
-        private profileService: ProfileService
+        private profileService: ProfileService,
+        private mediaFeed: MediaFeedLauncher
     ) {
         this.updateSubscription = this.store$.select(updateSelector).subscribe(result => {
             if (result.isUpdate) {
@@ -145,8 +150,8 @@ export class AlbumsShowComponent implements OnChanges, OnDestroy {
                     if (loadId !== this.mediaLoadId) return;
                     this.isLoading = false;
                     // forkJoin сохраняет порядок альбомов: номер фото сравним только внутри альбома.
-                    this.displayCards = results.flat().slice(0, 24);
-                    this.pageMediaCache.warmCards(this.displayCards);
+                    this.displayCards = results.flat();
+                    this.pageMediaCache.warmCards(this.displayCards.slice(0, 24));
                 },
                 error: () => {
                     if (loadId !== this.mediaLoadId) return;
@@ -159,8 +164,9 @@ export class AlbumsShowComponent implements OnChanges, OnDestroy {
                 next: images => {
                     if (loadId !== this.mediaLoadId) return;
                     this.isLoading = false;
-                    this.displayCards = images.slice(0, 24).map(img => this.toCard(img, albumId));
-                    this.pageMediaCache.warmCards(this.displayCards);
+                    this.displayCards = [...images].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+                        .map(img => this.toCard(img, albumId));
+                    this.pageMediaCache.warmCards(this.displayCards.slice(0, 24));
                 },
                 error: () => {
                     if (loadId !== this.mediaLoadId) return;
@@ -172,14 +178,29 @@ export class AlbumsShowComponent implements OnChanges, OnDestroy {
     }
 
     openCard(card: MediaCard) {
+        if (!this.isEdit && this.profileId && this.displayCards.some(item => item.id === card.id && item.imageUrl)) {
+            const slug = this.router.parseUrl(this.router.url).root.children['primary']?.segments[0]?.path;
+            this.mediaFeed.open({
+                works: albumWorks(this.displayCards, {
+                    id: this.profileId, slug, name: this.masterName || undefined, city: this.masterCity || undefined, canBook: this.canBook
+                }, this.allServices),
+                key: 'album:' + card.id,
+                title: this.masterName ? 'Работы · ' + this.masterName : 'Работы мастера',
+                canBook$: this.profileDataService.canBook$,
+            });
+            return;
+        }
         const modalRef = this.modalService.open(CardDetailModalComponent, {
             centered: true,
             size: 'xl',
-            windowClass: card.isVideo ? 'card-detail-modal card-detail-modal--video' : 'card-detail-modal',
-            ariaLabelledBy: card.isVideo ? 'cdm-viewer-title' : undefined
+            windowClass: 'card-detail-modal portfolio-feed-modal',
+            backdrop: 'static',
+            ariaLabelledBy: 'cdm-viewer-title'
         });
         modalRef.componentInstance.card = card;
         modalRef.componentInstance.profileId = this.profileId;
+        modalRef.componentInstance.feedCards = this.displayCards;
+        modalRef.componentInstance.allServices = this.allServices;
         modalRef.componentInstance.canBook = this.canBook;
         // Modal может открыться раньше, чем профиль мастера завершит загрузку.
         // Передаём поток, чтобы кнопка записи обновилась и в уже открытой карточке.
@@ -206,6 +227,11 @@ export class AlbumsShowComponent implements OnChanges, OnDestroy {
                 });
             }
         }, () => {});
+    }
+
+    openFeed(): void {
+        const first = this.displayCards.find(card => card.imageUrl);
+        if (first) this.openCard(first);
     }
 
     get visibleCards(): MediaCard[] {

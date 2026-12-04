@@ -3,6 +3,17 @@ export function phoneDigits(raw: string | null | undefined): string {
   return (raw ?? '').replace(/\D/g, '');
 }
 
+/** К маске с префиксом +7 передаём абонентские цифры без дублирования кода страны. */
+export function ruPhoneMaskInput(value: unknown): string {
+  const raw = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  const digits = phoneDigits(raw);
+  if (raw.startsWith('+7 ')) {
+    const local = digits.slice(1);
+    return /^[78]\d{10}$/.test(local) ? `+7 ${local.slice(1)}` : raw;
+  }
+  return /^[78]\d{10}$/.test(digits) ? `+7 ${digits.slice(1)}` : raw;
+}
+
 /**
  * Номер, по которому можно позвонить и отправить SMS.
  * Код страны без абонентской части («+7», «7», «8») — null: запись без телефона.

@@ -1,4 +1,4 @@
-import {BehaviorSubject} from "rxjs";
+import {BehaviorSubject, Subject} from "rxjs";
 import {Injectable} from "@angular/core";
 import {IChooseDayOfCalendar} from "../../DTO/views/calendar/IChooseDayOfCalendar";
 
@@ -9,6 +9,9 @@ export class NotesService {
   private today = new BehaviorSubject<IChooseDayOfCalendar>({date: null, dayId: undefined, ifExist: false});
   private isWorkDay = new BehaviorSubject<boolean>(true);
   private _recordId = new BehaviorSubject<string|undefined>(undefined);
+  private readonly _weekView = new BehaviorSubject(false);
+  private readonly _useOverview = new BehaviorSubject(false);
+  private readonly _visitToOpen = new Subject<{ date: Date; id: string; trigger?: HTMLElement }>();
 
 
   userId = this.id.asObservable();
@@ -16,6 +19,9 @@ export class NotesService {
   workDay = this.isWorkDay.asObservable();
   ofDayId = this.dayId.asObservable();
   recordId = this._recordId.asObservable();
+  weekView = this._weekView.asObservable();
+  useOverview = this._useOverview.asObservable();
+  visitToOpen = this._visitToOpen.asObservable();
   /** Календарь месяца перечитывает countNew после переноса: точка «новая запись» больше не актуальна. */
   private readonly _calendarRevision = new BehaviorSubject(0);
   calendarRevision = this._calendarRevision.asObservable();
@@ -43,6 +49,18 @@ export class NotesService {
 
   transferRecordId(recordId?: string): void {
     this._recordId.next(recordId);
+  }
+
+  showWeek(enabled: boolean): void {
+    this._weekView.next(enabled);
+  }
+
+  enableOverview(enabled: boolean): void {
+    this._useOverview.next(enabled);
+  }
+
+  openVisit(date: Date, id: string, trigger: HTMLElement): void {
+    this._visitToOpen.next({ date, id, trigger });
   }
 
   refreshCalendar(): void {

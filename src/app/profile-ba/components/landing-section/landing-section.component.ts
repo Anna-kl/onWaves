@@ -97,6 +97,12 @@ export class LandingSectionComponent implements OnInit, OnChanges, AfterViewChec
   private viewedProfile: IViewBusinessProfile | null = null;
 
   get bookingEnabled(): boolean { return this.cabinet || this.viewedProfile?.isGetOrder === true; }
+  get mediaMaster() {
+    return this.profileId && !this.cabinet ? {
+      id: this.profileId, slug: this.bookingSlug() ?? undefined, name: this.viewedProfile?.name || undefined,
+      city: this.viewedProfile?.address?.city || undefined, canBook: this.bookingEnabled && !this.viewedProfile?.isPromo,
+    } : undefined;
+  }
   get contactPhone(): string | null { return this.viewedProfile?.phone ?? null; }
   private loadedProfileId: string | null = null;
   /** url роликов, старт которых уже отправлен: одно событие на ролик, не на каждый play. */

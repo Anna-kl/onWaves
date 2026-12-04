@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Inject, Input, OnChanges, OnDestroy, OnInit, Output, PLATFORM_ID, SimpleChanges, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Inject, Input, OnChanges, OnDestroy, OnInit, Output, PLATFORM_ID, QueryList, SimpleChanges, ViewChildren, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { PromoSeatsService } from '../../../services/promo-seats.service';
 import { PromoSeatState } from '../../DTO/views/promo/promo-seats';
@@ -31,6 +31,8 @@ import { resetHourly } from 'src/helpers/common/hourly';
 import { normalizeImageMedia, toMediaCard } from '../../../helpers/common/media.helpers';
 import { displayPriceUnit, formatPriceAmount, isPriceBoundSet } from '../../../helpers/common/price.helpers';
 import { CardDetailModalComponent } from '../modals/card-detail-modal/card-detail-modal.component';
+import { MediaFeedLauncher } from '../modals/card-detail-modal/media-feed-launcher.service';
+import { albumWorks } from '../modals/card-detail-modal/media-feed.model';
 import { VideoPlaybackCoordinatorService } from '../video-player/video-playback-coordinator.service';
 
 
@@ -41,7 +43,7 @@ import { VideoPlaybackCoordinatorService } from '../video-player/video-playback-
   providers: [ProfileService, AlbumsService],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
+export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {
   private promotionRequest?: Subscription;
   private promoState: PromoSeatState | null = null;
 
@@ -99,6 +101,11 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
   @Output() setGroup = new EventEmitter<Group[]>();
   @Input() serviceId?: string|null = null;
   @Input() preSelectedServiceIds: readonly string[] = [];
+  @Input() focusServiceId: string | null = null;
+  @ViewChildren('serviceCardTarget', { read: ElementRef }) private serviceCards?: QueryList<ElementRef<HTMLElement>>;
+  private renderedGroups: { isOpen: boolean; subGroups: readonly Pick<Service, 'id'>[] }[] = [];
+  private revealedServiceId: string | null = null;
+  private scheduledServiceId: string | null = null;
 
   expandedIds = signal<Set<string>>(new Set());
   galleryIndex = signal<Record<string, number>>({});
@@ -191,18 +198,43 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
       card.serviceIds = [...ids];
     }
 
+    const feed = !this.isUpdate ? this.imagesOf(svc).map(image => {
+      const work = toMediaCard(image, image.albumId ?? '');
+      if (svc.id) work.serviceIds = [...new Set([...(work.serviceIds ?? []), svc.id])];
+      return work;
+    }).filter(work => work.id && work.imageUrl) : [];
+
+    if (!this.isUpdate && this.profileId && feed.some(work => work.id === card.id)) {
+      const slug = this.profileSlug() ?? undefined;
+      const resolved = this._activateRoute.pathFromRoot.map(route => route.snapshot.data['publicProfile']).find(item => item?.profile);
+      this.mediaFeed.open({
+        works: albumWorks(feed, {
+          id: this.profileId, slug, name: resolved?.profile?.name, city: resolved?.profile?.address?.city, canBook: this.canBook
+        }, [svc as Service]),
+        key: 'album:' + card.id,
+        title: svc.name || 'Работы по услуге',
+      });
+      return;
+    }
+
     const modalRef = this.modalService.open(CardDetailModalComponent, {
       centered: true,
       size: 'xl',
-      windowClass: card.isVideo ? 'card-detail-modal card-detail-modal--video' : 'card-detail-modal',
-      ariaLabelledBy: card.isVideo ? 'cdm-viewer-title' : undefined
+      windowClass: feed.length ? 'card-detail-modal portfolio-feed-modal' :
+        card.isVideo ? 'card-detail-modal card-detail-modal--video' : 'card-detail-modal',
+      backdrop: feed.length ? 'static' : true,
+      ariaLabelledBy: feed.length || card.isVideo ? 'cdm-viewer-title' : undefined
     });
     modalRef.componentInstance.card = card;
+    modalRef.componentInstance.feedCards = feed;
     modalRef.componentInstance.profileId = this.profileId ?? '';
     modalRef.componentInstance.canBook = this.canSetService && !this.isUpdate;
     if (svc.id) {
       modalRef.componentInstance.linkedServices = [svc as Service];
     }
+    void modalRef.result.then(result => {
+      if (result?.action === 'book' && result.service) this.bookService(result.service);
+    }, () => {});
   }
 
   setGallery(id: string, index: number, event?: Event) {
@@ -334,6 +366,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
     private dataService: DataService,
     private videoCoordinator: VideoPlaybackCoordinatorService,
     private promos: PromoSeatsService,
+    private mediaFeed: MediaFeedLauncher,
     @Inject(PLATFORM_ID) private platform: object) { }
 
   showCreateAlbumBlock: boolean = false;
@@ -420,6 +453,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
   update(force = false) {
     if (this.profileId) {
       const generation = ++this.servicesRequestGeneration;
+      this.renderedGroups = [];
       this.galleryByService$ = null;
       this.isServicesLoading = true;
       this.servicesLoaded = false;
@@ -504,6 +538,7 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
           return userDetailRequests.length ? forkJoin(userDetailRequests) : of([]);
         }),
         tap(groups => {
+          this.renderedGroups = groups;
           if (groups.some(group => group.subGroups.length > 0)) {
             this.ifExist = true;
           }
@@ -660,7 +695,41 @@ export class AccordionComponent implements OnInit, OnChanges, OnDestroy {
 
   }
 
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platform)) return;
+    this.subscriptions.add(this.serviceCards?.changes.subscribe(() => this.revealFocusedService()));
+    this.revealFocusedService();
+  }
+
+  private revealFocusedService(): void {
+    const id = this.focusServiceId;
+    if (!id || id === this.revealedServiceId || id === this.scheduledServiceId || this.canSetService || this.isUpdate) return;
+    const target = this.serviceCards?.find(card => card.nativeElement.id === 'service-' + id)?.nativeElement;
+    const win = target?.ownerDocument.defaultView;
+    if (!target || !win || !isPlatformBrowser(this.platform)) return;
+
+    this.scheduledServiceId = id;
+    win.requestAnimationFrame(() => {
+      if (this.scheduledServiceId === id) this.scheduledServiceId = null;
+      if (this.subscriptions.closed || this.focusServiceId !== id || !target.isConnected) return;
+      this.revealedServiceId = id;
+      const group = this.renderedGroups.find(item => item.subGroups.some(service => service.id === id));
+      if (group) group.isOpen = true;
+      if (!this.isExpanded(id)) this.toggle(id);
+      this.cdr.markForCheck();
+      win.requestAnimationFrame(() => {
+        if (this.focusServiceId !== id || !target.isConnected) return;
+        target.querySelector<HTMLButtonElement>('.svc__toggle')?.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+      });
+    });
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['focusServiceId']) {
+      this.revealedServiceId = null;
+      this.revealFocusedService();
+    }
     if (changes['profileId'] || changes['isUpdate']) this.loadPromotions();
     if (!this.profileId) {
       // Профиль пропал (родитель ещё не получил его или сбросил) — грузить нечего,

@@ -1,6 +1,11 @@
 import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { CardDetailModalComponent } from '../../../common/modals/card-detail-modal/card-detail-modal.component';
+import { MediaFeedLauncher } from '../../../common/modals/card-detail-modal/media-feed-launcher.service';
+import { FeedMaster } from '../../../common/modals/card-detail-modal/media-feed.model';
+import { AlbumsService } from 'src/services/albums.service';
+import { promotionGuide } from '../../../common/modals/card-detail-modal/promotion-media-feed';
+
 import { LandingTemplateType } from '../../../DTO/enums/landingTemplateType';
 import { PromoActionKind } from '../../../DTO/enums/promoActionKind';
 import { PromoActionRole } from '../../../DTO/enums/promoActionRole';
@@ -37,11 +42,13 @@ import {
 
 @Component({
   selector: 'app-landing-offer-card',
+  providers: [AlbumsService],
   templateUrl: './landing-offer-card.component.html',
   styleUrls: ['./landing-offer-card.component.scss']
 })
 export class LandingOfferCardComponent implements OnDestroy {
-  constructor(private analytics: AnalyticsService, private modalService: NgbModal) {}
+  constructor(private analytics: AnalyticsService, private modalService: NgbModal,
+    private mediaFeed: MediaFeedLauncher, private albums: AlbumsService) {}
   private videoModal?: NgbModalRef;
 
   ngOnDestroy(): void {
@@ -49,7 +56,17 @@ export class LandingOfferCardComponent implements OnDestroy {
   }
 
   openVideo(media: IPromoMedia): void {
-    if (this.videoModal || media.kind !== PromoMediaKind.Video || !media.url) return;
+    if (!media.url) return;
+    const master = this.mediaMaster;
+    if (master && !this.preview) {
+      const campaign = this.profileCampaign?.status === 'open' ? this.profileCampaign.code : undefined;
+      this.mediaFeed.open({
+        ...promotionGuide(this.offer, master, media, this.carouselMedia, this.albums, campaign),
+        started: url => { if (url === media.url || this.carouselMedia.some(item => item.url === url)) this.videoStart.emit(url); },
+      });
+      return;
+    }
+    if (this.videoModal || media.kind !== PromoMediaKind.Video) return;
     const modal = this.modalService.open(CardDetailModalComponent, {
       centered: true,
       windowClass: 'card-detail-modal card-detail-modal--video',
@@ -74,6 +91,7 @@ export class LandingOfferCardComponent implements OnDestroy {
     void modal.result.then(release, release);
   }
   @Input() offer!: ILandingOffer;
+  @Input() mediaMaster?: FeedMaster;
   @Input() promoBadgeText?: string;
   @Input() templateType: LandingTemplateType | null = null;
   @Input() priceText: string | null = null;

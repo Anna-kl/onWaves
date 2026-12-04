@@ -25,6 +25,7 @@ export class VideoPlaybackCoordinatorService implements OnDestroy {
   private candidate?: HTMLVideoElement;
   private active?: HTMLVideoElement;
   private automatic?: HTMLVideoElement;
+  private viewportSuspensions = 0;
 
   constructor(
     @Inject(PLATFORM_ID) platformId: object,
@@ -106,6 +107,12 @@ export class VideoPlaybackCoordinatorService implements OnDestroy {
     this.active = undefined;
   }
 
+  suspendViewportAutoplay(): () => void {
+    this.viewportSuspensions++;
+    this.pauseAll();
+    return () => { this.viewportSuspensions--; };
+  }
+
   ngOnDestroy(): void {
     this.cancelCandidate();
     this.observer?.disconnect();
@@ -134,6 +141,7 @@ export class VideoPlaybackCoordinatorService implements OnDestroy {
   };
 
   private select(): void {
+    if (this.viewportSuspensions) return;
     const win = this.document.defaultView;
     if (!win) return;
     const saveData = (win.navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;

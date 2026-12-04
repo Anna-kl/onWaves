@@ -81,6 +81,7 @@ export class AddRecordBAComponent implements OnInit, OnDestroy {
   isChoosed: boolean = false;
   start: Date | null = null;
   startAI?: string;
+  preferredWindowUnavailable = false;
   day$ = new  Observable<IChooseDayOfCalendar|null>();
   isTimeLimit: boolean = false;
   serviceId?: string;
@@ -136,6 +137,7 @@ export class AddRecordBAComponent implements OnInit, OnDestroy {
     this.chooseServices = this.chooseServices.filter(service => serviceOfferedAtPoint(service, pointId));
     this.recalculateDuration();
     this.startAI = undefined;
+    this.preferredWindowUnavailable = false;
     this.reloadSchedule();
   }
 
@@ -157,6 +159,10 @@ export class AddRecordBAComponent implements OnInit, OnDestroy {
   private resolveScheduleDay(day: IChooseDayOfCalendar): Observable<IChooseDayOfCalendar | null> {
     this.scheduleLoadError = false;
     const date = day.date;
+    if (date && this.returnDate && !sameDay(date, this.returnDate)) {
+      this.startAI = undefined;
+      this.preferredWindowUnavailable = false;
+    }
     const service = this.chooseServices.find(item => !!item.id);
     if (!date || !this.id || !service || service.isTimeUnlimited || (this.isFixedBooking && !this.chosenPointId)) return of(null);
     // Журнал может передать день другой точки. Перед выбором времени привязываем ту же дату к нужному графику.
@@ -366,6 +372,7 @@ export class AddRecordBAComponent implements OnInit, OnDestroy {
           }
           if (params.get('slot')){
             this.startAI = params.get('slot')!;
+            this.preferredWindowUnavailable = false;
           } else {
             this.slotError = true;
           }
@@ -424,13 +431,21 @@ export class AddRecordBAComponent implements OnInit, OnDestroy {
       next: (res) => {
         const data = res?.code === 200 ? res.data : null;
         this.masterWorkLocations = Array.isArray(data) ? data as IWorkLocation[] : (data ? [data as IWorkLocation] : []);
-        if (!this.selectedPointId && this.fixedPoints.length === 1) {
-          this.selectedPointId = this.fixedPoints[0].id ?? null;
+        if (!this.selectedPointId) {
+          const preferredPoint = this._routeActivate.snapshot?.queryParamMap.get('pointId');
+          const point = this.fixedPoints.find(item => item.id === preferredPoint);
+          this.selectedPointId = point?.id ?? (this.fixedPoints.length === 1 ? this.fixedPoints[0].id ?? null : null);
         }
         this.reloadSchedule();
       },
       error: () => this.masterWorkLocations = []
     }));
+  }
+
+  preferredWindowFailed(): void {
+    if (!this.startAI) return;
+    this.preferredWindowUnavailable = true;
+    this.startAI = undefined;
   }
 
 
@@ -533,11 +548,12 @@ export class AddRecordBAComponent implements OnInit, OnDestroy {
           const listDate = this.returnDate ?? recordDay ?? new Date();
           this._profileData.clearBookingState();
           this._events.clearRecordDraftState(listDate);
+          this._events.refreshCalendar();
           this.chooseServices = [];
           this.duration = 0;
           this.start = null;
           this.formClient.patchValue({ about: '', name: '', phone: '', remandHours: false, start: '00:00' });
-          this._router.navigate(['/notes/', this.id], {
+          this._router.navigate(['/notes', this.id], {
             queryParams: { date: formatDateToString(listDate) },
           });
         } else {

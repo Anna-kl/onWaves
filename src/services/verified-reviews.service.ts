@@ -91,9 +91,9 @@ export class VerifiedReviewsService {
     return this.http.delete(this.reviews + id, { ...this.auth(), params: { expectedVersion } });
   }
 
-  publicPage(masterId: string, offset: number): Observable<PublicReviewsPage> {
+  publicPage(masterId: string, offset: number, limit = 10): Observable<PublicReviewsPage> {
     return this.http.get<PublicReviewsPage>(this.base + 'profiles/' + masterId + '/reviews', {
-      params: { offset, limit: 10 },
+      params: { offset, limit },
     });
   }
 

@@ -270,6 +270,7 @@ input:checked + .accordion_tab-label-graphics::after {
 
 /* Карточка услуги — витрина */
 .svc {
+  scroll-margin-top: 84px;
   --svc-border: rgba(4, 60, 72, .10);
   --svc-text: #11142d;
   --svc-muted: #6b7280;
@@ -652,8 +653,19 @@ input:checked + .accordion_tab-label-graphics::after {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.svc__hero-photo {
+  width: 100%;
+  height: 100%;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
+
+.svc__hero-photo:focus-visible { outline: 3px solid #087d88; outline-offset: -4px; }
 
 .svc__hero app-video-player {
   position: absolute;

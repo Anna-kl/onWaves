@@ -2,6 +2,7 @@
 
   <div class="portfolio__header">
     <h2 class="portfolio__title">Портфолио мастера</h2>
+    <button type="button" class="portfolio__see-all" *ngIf="!isEdit && !isLoading && displayCards.length" (click)="openFeed()">Смотреть лентой</button>
     <button type="button" class="portfolio__see-all" *ngIf="hasMore || showAll" (click)="seeAll()">
       {{ showAll ? 'Свернуть' : 'Смотреть все работы' }}
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">

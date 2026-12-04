@@ -8,6 +8,16 @@ import { IPost } from "src/app/DTO/classes/posts/IPost";
 import { IViewPost } from "src/app/DTO/views/posts/IViewPost";
 import { IViewAnswerPost } from "src/app/DTO/views/posts/IViewAnswerPost";
 import { CookieService } from 'ngx-cookie-service';
+import { GuestDiscussionService } from './guest-discussion.service';
+
+export interface PostInteractions {
+  liked: boolean;
+  likes: number;
+  commentsAllowed: boolean;
+  contestPostId: string | null;
+  total: number;
+  comments: Array<{ id: string; name: string | null; text: string; dateCreated: string | Date | null }>;
+}
 
 export interface ContestView {
   code: string;
@@ -30,6 +40,7 @@ export interface ContestAction {
   allowFollowup: boolean;
   source: 'vk' | 'telegram' | null;
   like: boolean | null;
+  imageId?: string;
 }
 
 interface ContestActionResult {
@@ -40,7 +51,7 @@ interface ContestActionResult {
 @Injectable()
 export class PostService {
 
-  constructor(private http: HttpClient, private cookies: CookieService) {
+  constructor(private http: HttpClient, private cookies: CookieService, private guests: GuestDiscussionService) {
   }
   private url = environment.Uri + 'posts/';
 
@@ -87,9 +98,20 @@ export class PostService {
     return this.http.post<IResponse>(`${this.url}${postId}/comments`, { text, requestId }, { headers });
   }
 
-  readContest(postId: string, contestToken: string) {
+  readInteractions(postId: string, skip: number, token: string) {
+    const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
+    return this.http.get<PostInteractions>(`${this.url}${postId}/interactions`, { headers: this.guests.readHeaders(headers), params: { skip } });
+  }
+
+  react(postId: string, liked: boolean, token: string) {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.http.put<{ liked: boolean; likes: number }>(`${this.url}${postId}/interactions/reaction`, { liked }, { headers });
+  }
+
+  readContest(postId: string, contestToken: string, imageId?: string) {
     const headers = contestToken ? new HttpHeaders({ 'X-Contest-Session': contestToken }) : undefined;
-    return this.http.get<ContestView | null>(`${this.url}${postId}/contest`, { headers });
+    const params = imageId ? { imageId } : undefined;
+    return this.http.get<ContestView | null>(`${this.url}${postId}/contest`, { headers, params });
   }
 
   startContest(postId: string) {

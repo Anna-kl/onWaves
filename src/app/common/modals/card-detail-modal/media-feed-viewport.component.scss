@@ -1,0 +1,147 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.ow-feed-scroll {
+  height: 100%;
+  width: 100%;
+  overflow: hidden auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: #08171d;
+  color: #fff;
+  -webkit-overflow-scrolling: touch;
+}
+.ow-feed-scroll::-webkit-scrollbar,
+.ow-feed-frames::-webkit-scrollbar { display: none; }
+.ow-feed-slide {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.ow-feed-frames {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+}
+.ow-feed-frames--group {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.ow-feed-frame {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: start;
+}
+.ow-feed-frame img, .ow-feed-frame video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  .ow-feed-frame img, .ow-feed-frame video { object-position: center 36%; }
+}
+.ow-feed-frame .ow-feed-photo { pointer-events: auto; cursor: zoom-in; }
+.ow-feed-photo:focus-visible { outline: 2px solid #a0e3dd; outline-offset: -4px; }
+.ow-feed-loading {
+  position: absolute;
+  top: calc(50% + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: calc(100% - 32px);
+  font-size: 12px;
+  text-align: center;
+  padding: 6px 12px;
+  border-radius: 24px;
+  background: #08171deb;
+  pointer-events: none;
+}
+.ow-feed-media-controls, .ow-feed-frame-nav, .ow-feed-frame-caption {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ow-feed-media-controls {
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+.ow-feed-media-controls button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #ffffff42;
+  border-radius: 50%;
+  background: #08171d99;
+  color: #fff;
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  &:hover { background: #08171dc7; }
+}
+.ow-feed-play-toggle {
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  svg { width: 28px; height: 28px; fill: currentColor; }
+}
+.ow-feed-sound-toggle {
+  right: 12px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+}
+.ow-feed-frames--group .ow-feed-sound-toggle { top: 62px; }
+.ow-feed-frame-caption {
+  left: 10px;
+}
+.ow-feed-frame-nav { top: 10px; right: 10px; }
+.ow-feed-frame-caption {
+  top: 62px;
+  max-width: calc(100% - 76px);
+  padding: 8px;
+  background: #08171deb;
+}
+button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid #a1bbbf;
+  border-radius: 24px;
+  color: #fff;
+  background: #08171deb;
+  font: inherit;
+  cursor: pointer;
+}
+button:focus-visible { outline: 2px solid #61ced1; outline-offset: 2px; }
+button:disabled { opacity: .45; }
+.ow-feed-media-error, .ow-feed-end {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 16px;
+  text-align: center;
+}
+.ow-feed-end h2 { color: inherit; font-size: clamp(20px, 4vw, 30px); }

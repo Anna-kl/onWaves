@@ -8,7 +8,7 @@ import {Tutorial} from "../sliderba/sliderba.component";
 import {subGroup} from "../../../DTO/views/services/IViewSubGroups";
 import {DictionaryService} from "../../../../services/dictionary.service";
 import {Observable, Subscription, forkJoin, of, shareReplay} from "rxjs";
-import {catchError, filter, switchMap, take} from "rxjs/operators";
+import {catchError, distinctUntilChanged, filter, map, switchMap, take} from "rxjs/operators";
 import {getAddressProfile, formatWorkLocations, fixedPointGeocodeQuery, fixedPointsOf, workLocationLines} from "../../../../helpers/common/address";
 import {resolveAvatarUrl} from "../../../../helpers/common/avatar1";
 import {IViewCoordinates} from "../../../DTO/views/profile/IViewCoordinates";
@@ -18,7 +18,7 @@ import {WorkLocationType} from "../../../DTO/enums/workLocationType";
 import { environment } from 'src/enviroments/environment';
 import { AnalyticsService } from 'src/services/analytics.service';
 import { SeoService } from 'src/services/seo.service';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { isPublicCellingsProfile, postalLocality, publicProfileCanonicalPath, publicProfileSeoFrom } from '../../helpers/public-profile-seo';
 import { noindexFollowMeta } from '../../helpers/noindex-profiles';
 import { cellingsCalculatorFaq, citiesFromWorkLocations, displayOfferCities } from '../../helpers/cellings-offer';
@@ -107,6 +107,10 @@ export class PageUserBAComponent implements OnInit, OnDestroy {
   onPromotionPopupClosed():void {this.promotionPopupClosedFor=this.id;}
 
   @ViewChild('servicesAnchor') servicesAnchor?: ElementRef<HTMLElement>;
+  readonly serviceToView$ = this.route.queryParamMap.pipe(
+    map(params => params.get('viewService')),
+    distinctUntilChanged(),
+  );
 
   onWelcomeChoose(): void {
     this.servicesAnchor?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -213,6 +217,7 @@ export class PageUserBAComponent implements OnInit, OnDestroy {
                        private _dictionaries: DictionaryService,
                private _analytics: AnalyticsService,
                private _router: Router,
+               private route: ActivatedRoute,
                private _welcome: WelcomeCouponService,
                private _store$: Store,
                @Inject(PLATFORM_ID) private platformId: object) {

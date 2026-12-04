@@ -29,6 +29,7 @@ import { ownerOperationsGuard } from "./guards/owner-operations.guard";
 import { profileEditGuard } from "./guards/profile-edit.guard";
 import { ConfirmEmailComponent } from './pages/confirm-email/confirm-email.component';
 import { NetworkAwarePreloadStrategy } from './ssr/network-aware-preload.strategy';
+import { environment } from '../enviroments/environment';
 
 
 // SEO-поля в data читает AppComponent на каждой навигации (см. collectRouteSeo):
@@ -90,6 +91,11 @@ const routes: Routes = [
       loadComponent: () => import('./giveaways/giveaway-page.component').then(m => m.GiveawayPageComponent),
       data: { noindex: true, dynamicSeo: true, dynamicHit: true, giveawayPreview: true, title: 'Предпросмотр розыгрыша | OnWaves' },
     },
+    ...(!environment.production ? [{
+      path: 'admin/giveaways/card-preview',
+      loadComponent: () => import('./giveaways/giveaway-card-preview.component').then(m => m.GiveawayCardPreviewComponent),
+      data: { noindex: true, dynamicHit: true, title: 'Макет карточки розыгрыша | OnWaves' },
+    }] : []),
     {
       path: 'admin/giveaways',
       canActivate: [ownerOperationsGuard],

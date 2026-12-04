@@ -17,7 +17,7 @@ import { MARY_PROMOS, onlinePayRub, promoPriceRub } from '../../helpers/promo-te
 describe('Offer contact when booking is closed', () => {
   let card: LandingOfferCardComponent;
   beforeEach(() => {
-    card = new LandingOfferCardComponent({} as AnalyticsService, {} as NgbModal);
+    card = new LandingOfferCardComponent({} as AnalyticsService, {} as NgbModal, null!, null!);
     card.offer = { title: 'Уход', actions: [{ role: 0, kind: 0, text: 'Записаться', serviceId: 'service' }] } as ILandingOffer;
     card.contactPhone = '+7 (915) 266-94-45';
   });

@@ -58,125 +58,16 @@
   </div>
 </ng-template>
 
-<!-- Мои записи для БА -->
-<div class="width100 container" *ngIf="schedules$|async as schedules; else loading">
-  <ng-container *ngFor="let sch of schedules">
-    <!-- Добавить запись -->
-    <div class="cont-horiz-between aff add_notes_stl" *ngIf="sch.recordId === null">
-      <div class="cont-horiz">
-        <div class="margin-right10" style="width: 4px; height: 67px; background: #DDE2ED;	border-radius: 12px;"></div>
-        <!-- Начало и конец записи на прием -->
-        <div class="cont-vert-center-between" style="height: 65px; margin-right: 35px;">
-          <!-- Начало -->
-          <div style="color: #67C4B2 ">
-            {{toLocale(sch.start!)|date: 'shortTime'}}
-          </div>
-          <!-- Конец -->
-          <div style="color: #67C4B2">
-            {{toLocale(sch.end)|date: 'shortTime'}}
-          </div>
-        </div>
-      </div>
-      <!-- Добавить запись -->
-      <div (click)="addRecord()" *ngIf="isAddRecord()" class="btn-green cont-horiz w100" style="max-width: 320px; min-width: 200px;"
-       >
-        <img src="/assets/img/ico/ico_plus_pc_24.svg" class="margin-right20" alt="">
-        <div>Добавить запись</div>
-      </div>
-    </div>
-
-
-    <!-- Добавить запись end -->
-    <!-- вкладка 1  Не подтверждено -->
-    <div
-      class="accordion_tab"
-      *ngIf="sch.recordId"
-      seen
-      [seenEnabled]="!!sch.isNew"
-      [seenId]="scheduleSeenId(sch)"
-      [seenThreshold]="0.35"
-      [seenDelayMs]="3000"
-      (seenOnce)="onScheduleSeenNew(sch)">
-      <!-- Услуга кратко -->
-      <input type="checkbox" [id]="sch.recordId"  [(ngModel)]="opened[sch.recordId]">
-      <label class="accordion_tab-label_white" [for]="sch.recordId" style="gap: 10px 10px;">
-        <div class="visit-card-header">
-        <div class="cont-horiz-between w100 wrap">
-          <div class="cont-horiz">
-            <!-- Линия времени -->
-            <div class="accordion_tab_time_line" [style.background-color]="getColorLine(sch)">
-            </div>
-            <!-- Начало и конец -->
-            <div class="cont-vert-center-between" style="height: 65px; margin-right: 35px;" *ngIf="sch.start">
-              <div [style.color]="getColorLine(sch)">
-                {{toLocale(sch.start)|date: 'shortTime'}}
-              </div>
-              <div [style.color]="getColorLine(sch)">
-                {{toLocale(sch.end)|date: 'shortTime'}}
-              </div>
-            </div>
-            <!-- Аватар -->
-            <div style="margin-right: 25px; ">
-              <img [src]="getAvatar(sch.avatar)" class="notes-ava-ba-ua" alt="">
-            </div>
-            <div class="cont-vert-start-center" style="gap: 10px 10px;">
-               <span *ngIf="sch.isNew"  class="badge-new" aria-label="Новая запись">NEW</span>
-              <div>
-               
-                <b>{{sch.name}}</b>
-              </div>
-              <!-- Количество посещений:
-            <div class="cont-horiz-start">
-              <div class="margin-right10">
-                Кол-во посещений:
-              </div>
-              <div class="margin-right20">
-                0
-              </div>
-            </div>-->
-            </div>
-          </div>
-          <div class="cont-horiz-start-start wrap">
-            <!-- Статус записи: -->
-            <div style="margin-right: 25px;">
-              <!-- Желтый -->
-              <b *ngIf="sch.status === 0" [style.color]="getColorLine(sch)">
-                Не подтверждено
-              </b>
-              <!-- Синий -->
-              <b *ngIf="sch.status === 1" [style.color]="getColorLine(sch)">
-                Ждём встречи
-              </b>
-              <!-- Зеленый -->
-              <b *ngIf="sch.status === 3" [style.color]="getColorLine(sch)">
-                Выполнено
-              </b>
-              <!-- красный -->
-              <b *ngIf="sch.status === 2" [style.color]="getColorLine(sch)">
-                Отменено
-              </b>
-              <!-- В процессе ???  -->
-              <b *ngIf="sch.status === 4" [style.color]="getColorLine(sch)">
-                В процессе
-              </b>
-            </div>
-            <!-- Время записи -->
-            <div class="time_stl" *ngIf="sch.start">
-              {{toLocale(sch.start)|date: 'medium'}}
-            </div>
-            <div class="time_stl" *ngIf="!sch.start">
-              {{sch.lastChanged|date: 'medium'}}
-            </div>
-          </div>
-        </div>
-        <ng-container *ngTemplateOutlet="paymentSummary; context: { $implicit: sch }"></ng-container>
-        </div>
-      </label>
-      <!-- Содержимое вкладки -->
-      <div class="accordion_tab-content_white">
+<ng-template #cancelVisitAction let-sch>
+  <button type="button" *ngIf="canCancelRecord(sch)" (click)="confirmRecord(sch, 2)" class="stl-cancel">
+    <b>Отменить запись</b>
+  </button>
+  <p role="alert" *ngIf="cancelErrors[sch.recordId] as message">{{ message }}</p>
+</ng-template>
+<ng-template #visitDetails let-sch let-summary="summary">
         <ng-container *ngTemplateOutlet="reviewAttendance; context: {$implicit: sch}"></ng-container>
         <!-- Услуга подробно -->
-        <div class="str_uslugi_podcategory  ba-my-notes" *ngFor="let serv of sch.services">
+        <div class="str_uslugi_podcategory  ba-my-notes" *ngFor="let serv of summary ? [] : sch.services">
           <!-- Услуги -->
           <div class="cont-vert w100 ">
             <div class="cont-horiz-between w100" style="gap: 10px 10px;">
@@ -208,7 +99,7 @@
           <b>📍 Выезд к клиенту:</b>&nbsp;{{ addr }}
         </div>
         <!-- ИТОГО цена и дата-время-->
-        <div class="w100 cont-horiz" style="padding: 0px 1em;">
+        <div class="w100 cont-horiz visit-facts" style="padding: 0px 1em;">
           <div class="cont-horiz margin-top-bottom20 wrap w100" style="gap: 20px;">
             <div class="cont-horiz">
               <!-- Время -->
@@ -232,7 +123,7 @@
            
               </div>
             </div>
-            <div class="cont-horiz">
+            <div class="cont-horiz" *ngIf="!summary">
               <!-- Деньги -->
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                 style="margin-right: 10px;">
@@ -249,7 +140,8 @@
         </div>
         <!-- ИТОГО цена и дата-время End-->
         <!-- Способы оплаты: Start -->
-        <div class="notes_total cont-vert-start-center " style="padding: 0px 1em;">
+        <div class="notes_total cont-vert-start-center " style="padding: 0px 1em;"
+             *ngIf="!summary || sch.comments?.length || (sch.status !== RecordStatus.Success && (hasDrawerPaymentMethods() || sch.couponId))">
           <div class="cont-vert-start-center w100 margin-bottom20">
             <div class="margin-bottom20" *ngIf="sch.status !== 3">
               <b>Возможные способы оплаты:</b>
@@ -338,7 +230,7 @@
 
             </div>
             <!-- Способы оплаты: End -->
-            <hr class="w100">
+            <hr class="w100" *ngIf="!summary || sch.comments?.length">
             <div class="w100 cont-horiz-start wrap">
               <div *ngFor="let message of sch.comments">
                 {{message.text}}
@@ -350,10 +242,9 @@
         <!-- Способы связи -->
         <div class="around_1024-beetween_large сommunication" style="padding: 0px 1em;">
           <div class="cont-horiz-start btns-actions">
-            <button type="button" *ngIf="canCancelRecord(sch)" (click)="confirmRecord(sch, 2)" class="stl-cancel">
-              <b>Отменить запись</b>
-            </button>
-            <p role="alert" *ngIf="cancelErrors[sch.recordId] as message">{{ message }}</p>
+            <ng-container *ngIf="!summary">
+              <ng-container *ngTemplateOutlet="cancelVisitAction; context: { $implicit: sch }"></ng-container>
+            </ng-container>
             <div class="reschedule-ask" *ngIf="sch.pendingReschedule as asked">
               <p>Клиент просит {{ pendingWhen(asked) }}</p>
               <button type="button" class="btn-reschedule" (click)="confirmClientMove(sch, $event)">Подтвердить перенос</button>
@@ -365,7 +256,7 @@
                 <rect x="3.5" y="5" width="17" height="15.5" rx="3" stroke="currentColor" stroke-width="1.7"/>
                 <path d="M8 3.5v3M16 3.5v3M3.5 9.5h17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
               </svg>
-              <span>Перенести</span>
+              <span>{{ summary ? 'Перенести запись' : 'Перенести' }}</span>
             </button>
             <div *ngIf="getStatusConfirm(sch)" (click)="confirmRecord(sch, 1)"
               class="btn-green w100" style="max-width: 320px;">
@@ -378,7 +269,9 @@
               class="btn-green сonfirm_stl">
               <b>Начать</b>
             </div>
-          
+            <ng-container *ngIf="summary">
+              <ng-container *ngTemplateOutlet="cancelVisitAction; context: { $implicit: sch }"></ng-container>
+            </ng-container>
           </div>
           <button type="button" class="pin-btn" data-action="open-coupon" aria-label="Ввести PIN купона" *ngIf="checkCoupon(sch)" (click)="openCouponModal(sch)">
             <svg class="pin-ic" viewBox="0 0 24 24" aria-hidden="true">
@@ -502,6 +395,126 @@
       </div>-->
           </div>
         </div>
+</ng-template>
+
+<!-- Мои записи для БА -->
+<ng-container *ngIf="!(weekView$ | async)">
+<div class="width100 container" *ngIf="schedules$|async as schedules; else loading">
+  <ng-container *ngFor="let sch of schedules">
+    <!-- Добавить запись -->
+    <div class="cont-horiz-between aff add_notes_stl" *ngIf="sch.recordId === null && !(useOverview$ | async)">
+      <div class="cont-horiz">
+        <div class="margin-right10" style="width: 4px; height: 67px; background: #DDE2ED;	border-radius: 12px;"></div>
+        <!-- Начало и конец записи на прием -->
+        <div class="cont-vert-center-between" style="height: 65px; margin-right: 35px;">
+          <!-- Начало -->
+          <div style="color: #67C4B2 ">
+            {{toLocale(sch.start!)|date: 'shortTime'}}
+          </div>
+          <!-- Конец -->
+          <div style="color: #67C4B2">
+            {{toLocale(sch.end)|date: 'shortTime'}}
+          </div>
+        </div>
+      </div>
+      <!-- Добавить запись -->
+      <div (click)="addRecord()" *ngIf="isAddRecord()" class="btn-green cont-horiz w100" style="max-width: 320px; min-width: 200px;"
+       >
+        <img src="/assets/img/ico/ico_plus_pc_24.svg" class="margin-right20" alt="">
+        <div>Добавить запись</div>
+      </div>
+    </div>
+
+
+    <!-- Добавить запись end -->
+    <!-- вкладка 1  Не подтверждено -->
+    <div
+      class="accordion_tab"
+      *ngIf="sch.recordId && (!sch.start || !(useOverview$ | async))"
+      seen
+      [seenEnabled]="!!sch.isNew"
+      [seenId]="scheduleSeenId(sch)"
+      [seenThreshold]="0.35"
+      [seenDelayMs]="3000"
+      (seenOnce)="onScheduleSeenNew(sch)">
+      <!-- Услуга кратко -->
+      <input type="checkbox" [id]="sch.recordId"  [(ngModel)]="opened[sch.recordId]">
+      <label class="accordion_tab-label_white" [for]="sch.recordId" style="gap: 10px 10px;">
+        <div class="visit-card-header">
+        <div class="cont-horiz-between w100 wrap">
+          <div class="cont-horiz">
+            <!-- Линия времени -->
+            <div class="accordion_tab_time_line" [style.background-color]="getColorLine(sch)">
+            </div>
+            <!-- Начало и конец -->
+            <div class="cont-vert-center-between visit-card-time" *ngIf="sch.start">
+              <div [style.color]="getColorLine(sch)">
+                {{toLocale(sch.start)|date: 'shortTime'}}
+              </div>
+              <div [style.color]="getColorLine(sch)">
+                {{toLocale(sch.end)|date: 'shortTime'}}
+              </div>
+            </div>
+            <!-- Аватар -->
+            <div style="margin-right: 25px; ">
+              <img [src]="getAvatar(sch.avatar)" class="notes-ava-ba-ua" alt="">
+            </div>
+            <div class="cont-vert-start-center" style="gap: 10px 10px;">
+               <span *ngIf="sch.isNew"  class="badge-new" aria-label="Новая запись">NEW</span>
+              <div>
+
+                <b>{{sch.name}}</b>
+              </div>
+              <!-- Количество посещений:
+            <div class="cont-horiz-start">
+              <div class="margin-right10">
+                Кол-во посещений:
+              </div>
+              <div class="margin-right20">
+                0
+              </div>
+            </div>-->
+            </div>
+          </div>
+          <div class="cont-horiz-start-start wrap">
+            <!-- Статус записи: -->
+            <div style="margin-right: 25px;">
+              <!-- Желтый -->
+              <b *ngIf="sch.status === 0" [style.color]="getColorLine(sch)">
+                Не подтверждено
+              </b>
+              <!-- Синий -->
+              <b *ngIf="sch.status === 1" [style.color]="getColorLine(sch)">
+                Ждём встречи
+              </b>
+              <!-- Зеленый -->
+              <b *ngIf="sch.status === 3" [style.color]="getColorLine(sch)">
+                Выполнено
+              </b>
+              <!-- красный -->
+              <b *ngIf="sch.status === 2" [style.color]="getColorLine(sch)">
+                Отменено
+              </b>
+              <!-- В процессе ???  -->
+              <b *ngIf="sch.status === 4" [style.color]="getColorLine(sch)">
+                В процессе
+              </b>
+            </div>
+            <!-- Время записи -->
+            <div class="time_stl" *ngIf="sch.start">
+              {{toLocale(sch.start)|date: 'medium'}}
+            </div>
+            <div class="time_stl" *ngIf="!sch.start">
+              {{sch.lastChanged|date: 'medium'}}
+            </div>
+          </div>
+        </div>
+        <ng-container *ngTemplateOutlet="paymentSummary; context: { $implicit: sch }"></ng-container>
+        </div>
+      </label>
+      <!-- Содержимое вкладки -->
+      <div class="accordion_tab-content_white">
+        <ng-container *ngTemplateOutlet="visitDetails; context: { $implicit: sch }"></ng-container>
       </div>
       <!-- вкладка 1 end -->
     </div>
@@ -512,7 +525,7 @@
     <button type="button" class="btn-green" (click)="getListScheduleCanceled()">Повторить загрузку</button>
   </div>
   <ng-container *ngIf="canceled$|async as canceled">
-    <div class="cont-horiz-start-start w100 left-right20 margin-bottom30" *ngIf="canceled !== null">
+    <div class="cont-horiz-start-start w100 left-right20 margin-bottom30" *ngIf="canceled.length">
       <h3 *ngIf="canceled.length !==0">Отмененные записи</h3>
     </div>
     <ng-container *ngFor="let sch of canceled">
@@ -883,6 +896,41 @@
     </ng-container>
   </ng-container>
 </div>
+</ng-container>
+<ng-template #visitDrawer let-modal>
+  <section class="visit-drawer">
+    <div class="visit-drawer__grab" aria-hidden="true"
+         (pointerdown)="startDrawerSwipe($event)" (pointerup)="endDrawerSwipe($event)"
+         (pointercancel)="drawerSwipeY = null"><span></span></div>
+    <header class="visit-drawer__heading">
+      <h2 id="visit-drawer-title" class="visually-hidden">Запись</h2>
+      <button type="button" aria-label="Закрыть запись" ngbAutofocus (click)="modal.dismiss()">×</button>
+    </header>
+    <ng-container *ngIf="schedules$ | async as schedules; else loading">
+      <ng-container *ngIf="findVisit(schedules) as record; else visitMissing">
+        <div class="visit-drawer__client">
+          <img [src]="getAvatar(record.avatar)" alt="">
+          <div>
+            <h3>{{ record.name || 'Клиент' }}</h3>
+            <span class="drawer-status" [class.done]="record.status === RecordStatus.Success"
+                  [class.pending]="record.status === RecordStatus.Created">{{ drawerStatus[record.status] }}</span>
+            <small *ngIf="record.start">{{ toLocale(record.start) | date: 'd MMMM' }}</small>
+          </div>
+        </div>
+        <div class="visit-drawer__summary" *ngIf="record.start">
+          <div>
+            <strong>{{ visitServiceNames(record) }}</strong>
+            <span>{{ toLocale(record.start) | date: 'HH:mm' }}<ng-container *ngIf="record.end">–{{ toLocale(record.end) | date: 'HH:mm' }}</ng-container></span>
+          </div>
+          <strong *ngIf="formatVisitPrice(record.services) as price">{{ price }}</strong>
+        </div>
+        <ng-container *ngTemplateOutlet="paymentSummary; context: { $implicit: record }"></ng-container>
+        <ng-container *ngTemplateOutlet="visitDetails; context: { $implicit: record, summary: !!record.start }"></ng-container>
+      </ng-container>
+    </ng-container>
+    <ng-template #visitMissing><p role="status">Запись изменилась. Актуальное время видно в расписании недели.</p></ng-template>
+  </section>
+</ng-template>
 <ng-template #rescheduleModal>
   <div class="reschedule" *ngIf="rescheduleRecord as record" role="dialog" aria-labelledby="reschedule-title">
     <button type="button" class="reschedule__close" (click)="closeReschedule()" aria-label="Закрыть"></button>

@@ -66,6 +66,12 @@ export interface GiveawayBookingOffer {
   termsUrl?: string | null;
 }
 
+export interface GiveawayHomeResults {
+  title: string;
+  vkPostUrl: string;
+  winners: { position: number; number: number; prizeTitle: string }[];
+}
+
 export interface GiveawayCampaign {
   campaignId?: string | null;
   featuredPost?: GiveawayFeaturedPost | null;
@@ -99,6 +105,7 @@ export interface GiveawayCampaign {
   contestPublicationUrl?: string | null;
   websiteResultsUrl?: string | null;
   winnerNumbers?: { position: number; number: number }[] | null;
+  homeResults?: GiveawayHomeResults | null;
   bookingOffer?: GiveawayBookingOffer | null;
 }
 

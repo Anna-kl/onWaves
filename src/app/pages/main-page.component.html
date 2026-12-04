@@ -61,11 +61,15 @@
   </section>
 
   <app-promotion-publications placement="home_featured"></app-promotion-publications>
-  <app-giveaway-banner *ngIf="!(hasPublicationFeatured$ | async) && giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  <ng-container *ngIf="homePublications$ | async as state">
+    <app-giveaway-banner *ngIf="showLegacyGiveaway(state) && giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  </ng-container>
 
   <app-promotion-publications placement="home"></app-promotion-publications>
 
-  <app-giveaway-banner *ngIf="!(hasPublicationFeatured$ | async) && giveaway.value && !giveaway.value.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  <ng-container *ngIf="homePublications$ | async as state">
+    <app-giveaway-banner *ngIf="showLegacyGiveaway(state) && !giveaway.value?.featuredPost?.pinned" variant="home" [load]="giveaway"></app-giveaway-banner>
+  </ng-container>
 
   <app-rubric-menu *ngIf="isRubricOpen" [isOpen]="isRubricOpen" (setCategory)="setCategory($event)"></app-rubric-menu>
 
@@ -104,6 +108,7 @@
         <div class="hs-divider"><span>{{ g.label }}</span></div>
         <div class="hs-grid">
           <article class="hs-card" *ngFor="let m of g.masters; trackBy: trackById" [class.hs-card--home]="m.group === 'home'"
+             #publicCountCard [attr.data-public-count]="'review:' + m.id"
              [class.hs-card--promo]="!!(perks$ | async)?.[m.id]?.promo"
              (click)="track('home_card_open', m.link)">
             <div class="hs-card__band">
@@ -121,6 +126,10 @@
               <p class="hs-card__sub hs-card__city" *ngIf="m.place">{{ m.place }}</p>
               <p class="hs-card__sub" *ngIf="m.subtitle">{{ m.subtitle }}</p>
               <p class="hs-card__sub" *ngIf="m.address">{{ m.address }}</p>
+              <span class="hs-social-count" *ngIf="publicCounts['review:' + m.id] !== undefined">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>
+                Отзывы <strong>{{ publicCounts['review:' + m.id] }}</strong>
+              </span>
               <app-promotion-publications [masterId]="m.id" placement="home_master_card"></app-promotion-publications>
               <ng-container *ngIf="(cardOffers$ | async)?.[m.id] as offers">
                 <ul class="hs-card-offers" aria-label="Акции и розыгрыши">
@@ -175,10 +184,20 @@
     <ng-template #feedContent>
     <ng-container *ngIf="feed$ | async as feed; else feedLoading">
       <div class="hs-feed" *ngIf="feed.length; else feedEmpty">
-        <article class="hs-post" *ngFor="let item of feed | slice:0:feedLimit; trackBy: trackById">
+        <article class="hs-post" *ngFor="let item of feed | slice:0:feedLimit; trackBy: trackById"
+                 #publicCountCard [attr.data-public-count]="item.source + ':' + item.id">
           <div class="hs-post__media" [class.is-text]="item.kind === 'post'">
-            <app-video-player *ngIf="item.kind === 'video'" [url]="item.media!" [poster]="item.poster" [compact]="true"></app-video-player>
-            <img *ngIf="item.kind === 'photo'" [src]="item.media" [alt]="item.master.title" loading="lazy" decoding="async" />
+            <ng-container *ngIf="item.isContest; else feedMedia">
+              <app-video-player *ngIf="item.kind === 'video'" [url]="item.media!" [poster]="item.poster" [compact]="true"></app-video-player>
+              <img *ngIf="item.kind === 'photo'" [src]="item.media" [alt]="item.master.title" loading="lazy" decoding="async">
+            </ng-container>
+            <ng-template #feedMedia>
+              <button *ngIf="item.kind !== 'post' && item.media" type="button" class="hs-post__open-media"
+                      [attr.aria-label]="'Смотреть работы · ' + item.master.name" (click)="openMediaFeed(item, feed)">
+                <img [src]="item.kind === 'video' ? mediaPoster(item.poster) : item.media" [alt]="item.master.title" loading="lazy" decoding="async">
+                <span *ngIf="item.kind === 'video'" class="hs-post__open-play" aria-hidden="true">▶</span>
+              </button>
+            </ng-template>
             <p *ngIf="item.kind === 'post'" class="hs-post__quote" #postText
                [attr.data-post-id]="item.id" [class.is-open]="expandedPosts.has(item.id)">{{ item.text }}</p>
             <button *ngIf="item.kind === 'post' && clampedPosts.has(item.id)" type="button" class="hs-post__more"
@@ -199,6 +218,8 @@
                     [attr.aria-expanded]="expandedPosts.has(item.id)" (click)="togglePost(item.id)">
               {{ expandedPosts.has(item.id) ? 'Свернуть' : 'Читать полностью' }}
             </button>
+            <app-home-feed-interactions [itemId]="item.id" [source]="item.source"
+              [previewCommentCount]="publicCounts[item.source + ':' + item.id]"></app-home-feed-interactions>
           </div>
         </article>
       </div>

@@ -143,6 +143,26 @@
   line-height: 1.5;
 }
 
+.gw-banner--results h2 { max-width: 26ch; }
+.gw-banner__results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+}
+.gw-banner__results li {
+  display: grid;
+  gap: 5px;
+  padding: 12px 16px;
+  border: 1px solid rgba($green-basic, .14);
+  border-radius: 12px;
+  background: #fff;
+}
+.gw-banner__results strong { color: $green-dark; font-size: 16px; }
+.gw-banner__results span { color: #425b60; font-size: 14px; line-height: 1.5; }
+
 .gw-banner--with-rules { margin-bottom: 0; }
 .gw-banner--failed h2 { max-width: none; font-size: 24px; letter-spacing: -.02em; }
 .gw-banner--failed p { margin: 0; color: #425b60; font-size: 14px; line-height: 1.6; }
@@ -210,4 +230,79 @@
 @media (prefers-reduced-motion: reduce) {
   .gw-banner__cta { transition: none; }
   .gw-banner__cta:active { transform: none; }
+}
+
+// Optional comment-entry presentation. Existing campaign layouts stay unchanged.
+.gw-comment {
+  display: grid;
+  grid-template-areas: 'heading' 'prizes' 'participation' 'terms';
+  gap: 20px;
+  padding: 24px 20px 20px;
+  margin: 8px 0 28px;
+  border: 1px solid rgba($green-basic, .12);
+  border-radius: 24px;
+  background: #eef7f6;
+  color: $green-dark;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.gw-comment p, .gw-comment h2 { margin: 0; }
+.gw-comment__heading { grid-area: heading; min-width: 0; }
+.gw-comment__status {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 600; line-height: 1.5; color: $green-basic;
+}
+.gw-comment__status span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.gw-comment h2 { margin-top: 12px; font-size: 32px; line-height: 1.12; font-weight: 800; letter-spacing: -.045em; }
+.gw-comment .gw-comment__count { margin-top: 10px; font-size: 21px; line-height: 1.3; font-weight: 600; letter-spacing: -.025em; }
+.gw-comment__prizes {
+  grid-area: prizes; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin: 0; padding: 0; list-style: none; min-width: 0;
+}
+.gw-comment__prize {
+  min-width: 0; padding: 16px; border-radius: 16px; color: $green-dark; background: #fff;
+  border: 1px solid rgba($green-basic, .12);
+}
+.gw-comment__prize--first { grid-column: 1 / -1; background: $green-dark; color: #fff; border-color: transparent; }
+.gw-comment__prize-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.gw-comment__prize-heading svg { margin: -4px 0; color: #b6e3dc; }
+.gw-comment .gw-comment__amount {
+  margin-top: 10px; font-size: clamp(25px, 7.2cqi, 34px); font-weight: 800;
+  line-height: 1.05; letter-spacing: -.045em; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums;
+}
+.gw-comment__amount span { font-size: .7em; font-weight: 600; }
+.gw-comment__prize--first .gw-comment__amount { margin-top: 6px; font-size: 48px; }
+.gw-comment .gw-comment__caption { margin-top: 10px; font-size: 12px; line-height: 1.4; }
+.gw-comment__prize--first .gw-comment__caption { color: #cde8e4; }
+.gw-comment__participation { grid-area: participation; min-width: 0; }
+.gw-comment__instruction { max-width: 43ch; font-size: 14px; line-height: 1.6; color: #354e54; }
+.gw-comment__cta {
+  display: flex; align-items: center; justify-content: center; gap: 20px;
+  min-height: 56px; width: 100%; margin-top: 16px; padding: 12px 22px; box-sizing: border-box;
+  border-radius: 999px; background: $green-basic; color: #fff;
+  font-size: 16px; font-weight: 700; line-height: 1.4; text-decoration: none;
+  transition: background-color .18s ease, transform .18s ease;
+}
+.gw-comment__cta:hover { background: $green-dark; }
+.gw-comment__cta:active { transform: scale(.98); }
+.gw-comment__cta:focus-visible { outline: 3px solid $green-dark; outline-offset: 4px; }
+.gw-comment .gw-comment__deadline { margin-top: 12px; font-size: 13px; line-height: 1.5; }
+.gw-comment .gw-comment__terms { grid-area: terms; padding-top: 16px; border-top: 1px solid rgba($green-basic, .16); font-size: 12px; line-height: 1.6; color: #425b60; }
+
+@container giveaway (min-width: 720px) {
+  .gw-comment { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'heading prizes' 'participation prizes' 'terms terms'; gap: 24px 48px; padding: 36px; }
+  .gw-comment h2 { max-width: 14ch; font-size: clamp(36px, 4.3cqi, 48px); }
+  .gw-comment .gw-comment__count { font-size: 24px; }
+  .gw-comment__prizes { align-self: center; gap: 12px; }
+  .gw-comment__prize { padding: 20px 24px; }
+  .gw-comment .gw-comment__amount { font-size: 38px; }
+  .gw-comment__prize--first .gw-comment__amount { font-size: 64px; }
+  .gw-comment__prize--first { padding: 22px 24px; }
+  .gw-comment__instruction { font-size: 15px; }
+  .gw-comment__cta { max-width: 300px; }
+  .gw-comment .gw-comment__terms { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gw-comment__cta { transition: none; }
+  .gw-comment__cta:active { transform: none; }
 }

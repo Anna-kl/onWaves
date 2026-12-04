@@ -1,5 +1,11 @@
-<div class="cdm" [class.cdm--video]="card.isVideo" role="presentation">
-  <div class="cdm__media" role="region" aria-label="Фото или видео услуги">
+<div class="cdm" [class.cdm--video]="card.isVideo && !feedCount" [class.cdm--feed]="feedCount"
+     [class.cdm--snap]="feedWorks.length" [class.cdm--panel-open]="panelOpen"
+     [class.cdm--caption-expanded]="captionExpanded" role="presentation">
+  <div class="cdm__media" role="region" aria-label="Фото или видео услуги" [attr.inert]="feedWorks.length && panelOpen ? '' : null">
+    <app-media-feed-viewport *ngIf="feedWorks.length; else originalMedia" [works]="feedWorks" [index]="position"
+      [paused]="panelOpen" (positionChange)="activate($event)" (zoom)="openZoom($event)"
+      (started)="onMediaStarted($event)"></app-media-feed-viewport>
+    <ng-template #originalMedia>
     <img class="cdm__img"
          *ngIf="!card.isVideo && card.imageUrl"
          [src]="card.imageUrl"
@@ -29,9 +35,11 @@
       <strong>Видео не загрузилось</strong>
       <span>Закройте ролик и попробуйте открыть его ещё раз.</span>
     </div>
+    </ng-template>
   </div>
 
-  <span class="cdm__viewer-label" id="cdm-viewer-title" *ngIf="card.isVideo">{{ viewerLabel }}</span>
+  <span class="cdm__viewer-label" [class.cdm__viewer-label--feed]="feedWorks.length"
+        id="cdm-viewer-title" *ngIf="card.isVideo || feedCount">{{ viewerLabel }}</span>
   <button class="cdm__close" type="button" (click)="close()" aria-label="Закрыть">
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
       <path d="M14 4L4 14M4 4l10 10" stroke="currentColor" stroke-width="1.8"
@@ -39,45 +47,128 @@
     </svg>
   </button>
 
+  <nav *ngIf="feedCount > 0 && !panelOpen" class="cdm__navigation" aria-label="Листать работы">
+    <button type="button" [disabled]="position === 0" (click)="move(-1)" aria-label="Предыдущая работа">
+      <span aria-hidden="true">‹</span>
+    </button>
+    <span aria-live="polite">{{ end ? 'Конец ленты' : (position + 1) + ' / ' + feedCount }}</span>
+    <button type="button" [disabled]="end || (!feedWorks.length && position === feedCount - 1)" (click)="move(1)" aria-label="Следующая работа">
+      <span aria-hidden="true">›</span>
+    </button>
+  </nav>
+
   <div class="cdm__info" [class.cdm__info--expanded]="detailsExpanded" [class.cdm__info--collapsible]="hasVideoDetails" #infoPanel>
-    <div class="cdm__handle" *ngIf="!card.isVideo"
+    <div class="cdm__handle" *ngIf="!feedCount && !card.isVideo"
          (touchstart)="onSwipeStart($event)"
          (touchmove)="onSwipeMove($event)"
          (touchend)="onSwipeEnd()"></div>
-
-    <span class="cdm__promo" *ngIf="!card.isVideo">Продвигаю</span>
-
-    <button class="cdm__details-toggle" type="button" *ngIf="card.isVideo && hasVideoDetails"
+    <div class="cdm__feed-overlay" [attr.inert]="feedWorks.length && panelOpen ? '' : null">
+      <div class="cdm__feed-summary" *ngIf="activeWork as work">
+        <ng-template #feedAuthor>
+          <p class="cdm__author" *ngIf="work.master.name || work.master.city">
+            <strong>{{ work.master.name }}</strong><span *ngIf="work.master.city">{{ work.master.city }}</span>
+          </p>
+        </ng-template>
+        <div class="cdm__feed-preview" [attr.inert]="captionExpanded ? '' : null">
+          <ng-container *ngTemplateOutlet="feedAuthor"></ng-container>
+          <div class="cdm__feed-excerpt" *ngIf="!end && feedPreviewText as text">
+            <p class="cdm__feed-caption">{{ text }}</p>
+            <button #captionToggle type="button" class="cdm__caption-toggle"
+              (click)="setCaptionExpanded(true, $event.detail === 0)"
+              [attr.aria-expanded]="captionExpanded" aria-controls="cdm-feed-caption" aria-label="Ещё о работе">
+              ещё
+            </button>
+          </div>
+        </div>
+        <div id="cdm-feed-caption" class="cdm__caption-sheet" *ngIf="!end && feedText as text"
+          [attr.inert]="captionExpanded ? null : ''">
+          <div class="cdm__caption-grip" aria-hidden="true" (touchstart)="startCaptionSwipe($event)"
+            (touchend)="endCaptionSwipe($event)" (touchcancel)="cancelCaptionSwipe()"></div>
+          <ng-container *ngTemplateOutlet="feedAuthor"></ng-container>
+          <p #captionText class="cdm__feed-caption--expanded" tabindex="0">{{ text }}</p>
+          <button type="button" class="cdm__caption-toggle" (click)="setCaptionExpanded(false, $event.detail === 0)"
+            aria-expanded="true" aria-controls="cdm-feed-caption">
+            Свернуть
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+          </button>
+        </div>
+      </div>
+      <p class="cdm__feed-service" *ngIf="activeWork && !end && linkedServices.length === 1">
+        {{ linkedServices[0].name }}
+        <ng-container *ngIf="servicePrice(linkedServices[0]) as price"> · {{ price }}</ng-container>
+      </p>
+      <div class="cdm__feed-footer">
+        <div class="cdm__feed-buttons" *ngIf="activeWork as work">
+          <button type="button" class="cdm__feed-trigger" *ngIf="!end && linkedServices.length > 1"
+            (click)="openServices()" [attr.aria-expanded]="detailsExpanded">
+            {{ canBook ? 'Выбрать услугу' : 'Услуги' }}
+          </button>
+          <button type="button" class="cdm__book cdm__book--compact" *ngIf="!end && canBook && linkedServices.length === 1" (click)="book()">Записаться</button>
+          <button type="button" class="cdm__feed-trigger" *ngIf="!end && !canBook && canViewService && linkedServices.length === 1"
+            (click)="proceedWithService()">Перейти к услуге</button>
+          <button type="button" class="cdm__feed-trigger" *ngIf="!end && canBook && !linkedServices.length && work.master.slug"
+            (click)="showProfile(true)">Услуги мастера</button>
+          <button type="button" class="cdm__feed-trigger" *ngIf="end && work.master.slug" (click)="showProfile()">К мастеру</button>
+          <button type="button" class="cdm__feed-trigger" *ngIf="end && canBook && work.master.slug" (click)="showProfile(true)">Услуги мастера</button>
+          <button type="button" class="cdm__feed-trigger" *ngIf="end" (click)="close()">Закрыть ленту</button>
+        </div>
+        <div *ngIf="feedCount && !end && albumDiscussion" class="cdm__actions">
+          <button type="button" (click)="toggleComments()" [attr.aria-expanded]="commentsOpen" aria-controls="portfolio-comments"
+                  aria-label="Комментарии">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a7.5 7.5 0 0 1-8 7.5 9 9 0 0 1-3-.5l-4 1 1-3A7 7 0 0 1 4 11a8 8 0 0 1 16 0Z"/></svg>
+            <span class="cdm__actions-label">Комментарии</span><span *ngIf="interactions">{{ interactions.total }}</span>
+          </button>
+          <button type="button" (click)="toggleLike()" [attr.aria-pressed]="liked"
+                  [attr.aria-label]="liked ? 'Снять лайк' : 'Поставить лайк'" [disabled]="!interactions || likePending">
+            <svg viewBox="0 0 24 24" aria-hidden="true" [class.cdm__heart--liked]="liked"><path d="M12 20 4.6 12.8a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5Z"/></svg>
+            <span *ngIf="interactions">{{ likes }}</span>
+          </button>
+        </div>
+        <button *ngIf="!end && activeWork?.source === 'post'" type="button" class="cdm__feed-trigger cdm__feed-discussion-trigger"
+          [attr.aria-expanded]="commentsOpen" (click)="toggleComments()">Обсуждение публикации</button>
+      </div>
+    </div>
+    <button class="cdm__details-toggle" type="button" *ngIf="!feedCount && card.isVideo && hasVideoDetails"
             [attr.aria-expanded]="detailsExpanded" aria-controls="cdm-details"
             (click)="detailsExpanded = !detailsExpanded">
       {{ detailsExpanded ? 'Свернуть' : 'Подробнее' }}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="detailsExpanded ? 'm7 9 5 5 5-5' : 'm7 15 5-5 5 5'" /></svg>
     </button>
 
-    <div class="cdm__details" id="cdm-details">
-    <div class="cdm__copy">
+    <div class="cdm__panel" [class.cdm__panel--comments]="feedWorks.length && commentsOpen"
+      [class.cdm__panel--services]="feedWorks.length && detailsExpanded" [hidden]="!!feedWorks.length && !panelOpen">
+    <header class="cdm__panel-header" *ngIf="feedWorks.length && panelOpen">
+      <span class="cdm__panel-handle" aria-hidden="true"></span>
+      <h2>{{ commentsOpen ? 'Комментарии' : zoomed ? 'Фото крупным планом' : 'Услуги' }}<span class="cdm__panel-count" *ngIf="commentsOpen && interactions && albumDiscussion">{{ interactions.total }}</span></h2>
+      <button type="button" class="cdm__panel-close" (click)="closePanel()" [attr.aria-label]="commentsOpen ? 'Закрыть комментарии' : 'К просмотру'">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <div class="cdm__panel-scroll">
+    <div class="cdm__details" id="cdm-details" *ngIf="!feedWorks.length || detailsExpanded">
+    <div class="cdm__copy" *ngIf="!feedWorks.length">
     <h2 class="cdm__title" *ngIf="title">{{ title }}</h2>
 
     <p class="cdm__desc" *ngFor="let paragraph of paragraphs">{{ paragraph }}</p>
     </div>
 
-    <div class="cdm__loading" *ngIf="isLoading && (!card.isVideo || detailsExpanded)">
+    <div class="cdm__loading" *ngIf="isLoading && (feedCount || !card.isVideo || detailsExpanded)">
       <span class="app-spinner" style="width:32px;height:32px"></span>
     </div>
 
-    <section class="cdm__services" *ngIf="!isLoading && linkedServices.length > 0 && (!card.isVideo || detailsExpanded)" aria-label="Похожие услуги">
-      <h3 class="cdm__services-title">Похожие услуги</h3>
+    <section class="cdm__services" *ngIf="!isLoading && linkedServices.length > 0 && (feedCount || !card.isVideo || detailsExpanded)" aria-label="Услуги на фото или видео">
+      <h3 class="cdm__services-title">Услуги</h3>
       <ul class="cdm__svc-list" role="listbox">
         <li class="cdm__svc-item"
             [class.cdm__svc-item--selected]="selectedIndex === i"
             *ngFor="let svc of linkedServices; let i = index"
             (click)="selectService(i)"
             (keydown.enter)="selectService(i)"
-            (keydown.space)="selectService(i)"
+            (keydown.space)="$event.preventDefault(); selectService(i)"
             role="option"
             [attr.aria-selected]="selectedIndex === i"
             [tabindex]="0"
-            [attr.aria-label]="svc.name + ' - ' + formatDuration(svc.duration) + ' ' + formatPrice(svc.price) + ' ' + formatPriceUnit(svc)">
+            [attr.aria-label]="svc.name + ' ' + formatDuration(svc.duration) + ' ' + servicePrice(svc)">
 
           <div class="cdm__svc-thumb" aria-hidden="true">
             <img *ngIf="svc.images?.[0]?.url"
@@ -93,8 +184,7 @@
             <span class="cdm__svc-name">{{ svc.name }}</span>
             <span class="cdm__svc-meta" aria-hidden="true">
               <ng-container *ngIf="svc.duration">{{ formatDuration(svc.duration) }}&nbsp;&bull;&nbsp;</ng-container>
-              <ng-container *ngIf="svc.price">{{ formatPrice(svc.price) }}</ng-container>
-              <span class="cdm__svc-unit" *ngIf="formatPriceUnit(svc) as unit">{{ unit }}</span>
+              {{ servicePrice(svc) }}
             </span>
           </div>
 
@@ -108,13 +198,72 @@
       </ul>
     </section>
 
-    <button class="cdm__book"
-            type="button"
-            *ngIf="canBook && (!card.isVideo || (detailsExpanded && linkedServices.length > 0))"
-            [disabled]="selectedIndex < 0"
-            [class.cdm__book--disabled]="selectedIndex < 0"
-            (click)="book()"
-            aria-label="Записаться на услугу">Записаться</button>
+    <ng-container *ngIf="!feedWorks.length && canBook && linkedServices.length && (feedCount || !card.isVideo || detailsExpanded)">
+      <ng-container *ngTemplateOutlet="serviceAction"></ng-container>
+    </ng-container>
+    </div>
+
+    <p *ngIf="discussionError && (!feedWorks.length || commentsOpen)" class="cdm__discussion-error" role="alert">
+      {{ discussionError }} <button type="button" (click)="loadDiscussion()">Обновить</button>
+    </p>
+    <section *ngIf="feedCount && commentsOpen && albumDiscussion" class="cdm__discussion" id="portfolio-comments" #discussionPanel tabindex="-1" aria-label="Комментарии к работе">
+      <h3 *ngIf="!feedWorks.length">Комментарии</h3>
+      <div class="cdm__discussion-body">
+        <p class="cdm__discussion-loading" *ngIf="discussionLoading && !interactions" role="status">Загружаем комментарии…</p>
+        <ng-container *ngIf="interactions as discussion">
+        <div class="cdm__comments-empty" *ngIf="!discussion.total">
+          <span aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a7.5 7.5 0 0 1-8 7.5 9 9 0 0 1-3-.5l-4 1 1-3A7 7 0 0 1 4 11a8 8 0 0 1 16 0Z"/><path d="M8 10h8m-8 4h5"/></svg></span>
+          <strong>Пока нет комментариев</strong>
+          <p>Начните обсуждение этой работы.</p>
+        </div>
+        <div class="cdm__comments-list">
+          <article *ngFor="let item of discussion.comments">
+            <span class="cdm__comment-avatar" aria-hidden="true">{{ (item.name || 'Гость').slice(0, 1) }}</span>
+            <div class="cdm__comment-copy">
+              <strong>{{ item.name || 'Пользователь OnWaves' }}</strong>
+              <time>{{ item.dateCreated | date:'d MMM, HH:mm' }}</time>
+              <p>{{ item.text }}</p>
+            </div>
+          </article>
+        </div>
+        <button class="cdm__more" *ngIf="discussion.total > discussion.comments.length"
+                type="button" [disabled]="discussionLoading" (click)="loadDiscussion(discussion.comments.length)">Ещё комментарии</button>
+        </ng-container>
+      </div>
+      <ng-container *ngIf="interactions as discussion">
+        <app-media-comment-composer *ngIf="feedWorks.length && !discussion.contestPostId; else legacyComposer"
+          [(value)]="comment" [pending]="commentSending" (submitted)="sendComment()"></app-media-comment-composer>
+        <ng-template #legacyComposer>
+        <form *ngIf="!discussion.contestPostId" class="cdm__comment-form" (ngSubmit)="sendComment()">
+            <label for="portfolio-comment-text">Ваш комментарий</label>
+            <textarea id="portfolio-comment-text" name="comment" [(ngModel)]="comment" maxlength="150" rows="2"
+                      [readOnly]="commentSending"></textarea>
+            <button type="submit" [disabled]="!comment.trim() || commentSending">Отправить</button>
+        </form>
+        </ng-template>
+      </ng-container>
+    </section>
+    <ng-container *ngFor="let post of postDiscussions">
+      <app-home-feed-interactions [hidden]="!commentsOpen || activeWork !== post" [itemId]="post.discussionId!"
+        source="post" [openByDefault]="true" [immersive]="true"></app-home-feed-interactions>
+    </ng-container>
+    <app-contest-participation *ngIf="interactions?.contestPostId as postId"
+      [postId]="postId" [imageId]="card.id" [showForm]="commentsOpen"
+      (published)="appendContestComment($event)"></app-contest-participation>
+    <div class="cdm__zoom" *ngIf="zoomed as frame" aria-label="Увеличенное фото" tabindex="0">
+      <img [src]="frame.url" [alt]="frame.caption || 'Фото работы'">
+    </div>
+    </div>
+    <div class="cdm__service-footer" *ngIf="feedWorks.length && detailsExpanded && linkedServices.length && (canBook || canViewService)">
+      <ng-container *ngTemplateOutlet="serviceAction"></ng-container>
+    </div>
     </div>
   </div>
 </div>
+
+<ng-template #serviceAction>
+  <button type="button" class="cdm__book" [disabled]="!mainService?.id"
+    [class.cdm__book--disabled]="!mainService?.id" (click)="proceedWithService()">
+    {{ canBook ? 'Записаться' : 'Перейти к услуге' }}
+  </button>
+</ng-template>

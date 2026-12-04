@@ -26,6 +26,9 @@ import { YMapComponent, YMapDefaultFeaturesLayerDirective, YMapDefaultMarkerDire
 import { LoaderOnWavesComponent } from './loader-on-waves/loader-on-waves.component';
 import { InstallBannerComponent } from './banner/install-banner/install-banner.component';
 import { CardDetailModalComponent } from './modals/card-detail-modal/card-detail-modal.component';
+import { MediaFeedViewportComponent } from './modals/card-detail-modal/media-feed-viewport.component';
+import { MediaCommentComposerComponent } from './modals/card-detail-modal/media-comment-composer.component';
+import { HomeFeedInteractionsComponent } from '../pages/home/home-feed-interactions.component';
 import { VideoPlayerComponent } from './video-player/video-player.component';
 // Эти четыре лежат в папке baedit, но используются и на публичных страницах:
 // app-rubric — в pages/main-menu и search/extsearch, app-modal и app-modalalbum —
@@ -84,7 +87,10 @@ import { RouterModule } from '@angular/router';
     ButtonModule,
     ImageCropperModule,
     CommonModule,
-    ContestParticipationComponent],
+    ContestParticipationComponent,
+    MediaFeedViewportComponent,
+    MediaCommentComposerComponent,
+    HomeFeedInteractionsComponent],
     exports: [
         CalendarComponent,
         RubricMenuComponent,

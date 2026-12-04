@@ -11,6 +11,7 @@ import { IPromoMedia } from '../../../DTO/views/landing/IPromoMedia';
 export class PromoMediaCarouselComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() media: IPromoMedia[] = [];
   @Input() title = 'Фото и видео акции';
+  @Input() allowPhotoExpand = false;
   @Output() videoStart = new EventEmitter<string>();
   @Output() videoExpand = new EventEmitter<IPromoMedia>();
   @ViewChild('root', { static: true }) private root!: ElementRef<HTMLElement>;

@@ -1,0 +1,51 @@
+<div class="feed-actions">
+  <button type="button" class="feed-action feed-action--like"
+          [attr.aria-label]="liked ? 'Снять лайк' : 'Поставить лайк'" [attr.aria-pressed]="liked"
+          [disabled]="reading || reacting || contestLoading" (click)="toggleLike()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.3 5.3 0 0 0-7.5 0L12 5.9l-1.3-1.3a5.3 5.3 0 1 0-7.5 7.5l1.3 1.3L12 21l8.8-8.9a5.3 5.3 0 0 0 0-7.5Z"/></svg>
+    <span *ngIf="likes !== undefined">{{ likes }}</span>
+  </button>
+  <button *ngIf="!immersive" type="button" class="feed-action" [attr.aria-expanded]="commentsOpen"
+          [attr.aria-controls]="'feed-discussion-' + source + '-' + itemId" (click)="toggleComments()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a7.5 7.5 0 0 1-8 7.5 9 9 0 0 1-3-.5l-4 1 1-3A7 7 0 0 1 4 11a8 8 0 0 1 8-7.5A8 8 0 0 1 20 11Z"/></svg>
+    Комментарии <span *ngIf="discussion || previewCommentCount !== undefined">{{ discussion?.total ?? previewCommentCount }}</span>
+  </button>
+</div>
+<p *ngIf="error" class="feed-error" role="alert">{{ error }}</p>
+<section [hidden]="!commentsOpen" [id]="'feed-discussion-' + source + '-' + itemId"
+         class="feed-discussion" aria-label="Комментарии">
+  <p *ngIf="reading && !discussion" role="status">Загружаем комментарии…</p>
+  <button type="button" *ngIf="error && !discussion" class="feed-action" (click)="load()">Обновить</button>
+  <ng-container *ngIf="discussion as state">
+    <div class="feed-discussion__body">
+    <div class="feed-discussion__empty" *ngIf="!state.total">
+      <svg *ngIf="immersive" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 11a7.5 7.5 0 0 1-8 7.5 9 9 0 0 1-3-.5l-4 1 1-3A7 7 0 0 1 4 11a8 8 0 0 1 16 0Z"/></svg>
+      <p>{{ immersive ? 'Пока нет комментариев' : 'Здесь ещё нет комментариев.' }}</p>
+      <span *ngIf="immersive">Начните обсуждение этой работы.</span>
+    </div>
+    <article *ngFor="let comment of state.comments" class="feed-discussion__comment">
+      <b>{{ comment.name || 'Пользователь OnWaves' }}</b>
+      <time *ngIf="comment.dateCreated" [attr.datetime]="comment.dateCreated">{{ comment.dateCreated | date:'d MMMM, HH:mm' }}</time>
+      <p>{{ comment.text }}</p>
+    </article>
+    <button *ngIf="state.total > state.comments.length" type="button" class="feed-action"
+            [disabled]="reading || sending" (click)="load(state.comments.length)">Ещё комментарии</button>
+    </div>
+    <ng-container *ngIf="!state.contestPostId">
+      <p *ngIf="!state.commentsAllowed" role="status">Комментарии к публикации закрыты.</p>
+      <app-media-comment-composer *ngIf="immersive && state.commentsAllowed" [(value)]="text" [pending]="sending" [disabled]="reading"
+        [inputId]="'feed-comment-' + source + '-' + itemId" (submitted)="sendComment()"></app-media-comment-composer>
+      <form *ngIf="state.commentsAllowed && !immersive" (ngSubmit)="sendComment()">
+        <label [for]="'feed-comment-' + source + '-' + itemId">Ваш комментарий</label>
+        <textarea [id]="'feed-comment-' + source + '-' + itemId" name="comment" [(ngModel)]="text"
+                  maxlength="150" rows="2" [readOnly]="sending"></textarea>
+        <button type="submit" class="feed-action" [disabled]="!text.trim() || sending || reading">
+          {{ sending ? 'Отправляем…' : 'Отправить' }}
+        </button>
+      </form>
+    </ng-container>
+  </ng-container>
+</section>
+<app-contest-participation *ngIf="discussion?.contestPostId as contestPostId" [postId]="contestPostId"
+  [imageId]="source === 'album' ? itemId : undefined" [showForm]="commentsOpen" [externalLike]="true"
+  (resolved)="contestResolved()" (published)="contestComment($event)"></app-contest-participation>

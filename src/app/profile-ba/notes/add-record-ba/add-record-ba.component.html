@@ -137,7 +137,9 @@
             <app-set-interval-start [id]="id" [day]="day$|async" [duration]="duration"  [start]="startAI" [errorEmpty]="slotError"
                                     [pointId]="bookingPointId"
                                     [mode]="'master'"
+                                    (restoreFailed)="preferredWindowFailed()"
                                     (setInterval)="setInterval($event)"></app-set-interval-start>
+            <p *ngIf="preferredWindowUnavailable" role="status">Выбранное начало недоступно для этой услуги. Выберите другое время.</p>
             <div class="error-text" *ngIf="scheduleLoadError" role="alert">
               Не удалось загрузить график выбранной точки.
               <button type="button" class="btn-green" (click)="reloadSchedule()">Повторить</button>

@@ -21,6 +21,7 @@ import { PageUserBAComponent } from './components/page-user-ba/page-user-ba.comp
 import {ColumnBAProfileComponent} from "./components/column-baprofile/column-baprofile.component";
 import {AddRecordBAComponent} from "./notes/add-record-ba/add-record-ba.component";
 import {CommonNotesComponent} from "./notes/common-notes.component";
+import { WeeklyNotesComponent } from './notes/weekly-notes/weekly-notes.component';
 import {ProfileBANotesRouting} from "./notes/notes-routing.module";
 import {NotesService} from "./notes/notes-events.service";
 import { CabinetBAComponent } from './cabinet-ba/cabinet-ba.component';
@@ -94,7 +95,7 @@ import { WelcomeOfferBannerComponent } from './components/welcome-offer-banner/w
     PromoSeatsTermsComponent,
     // ShowPhoneCouponComponent
   ],
-    imports: [PromotionPublicationsComponent, PromotionLegacyDirective,
+    imports: [PromotionPublicationsComponent, PromotionLegacyDirective, WeeklyNotesComponent,
       WelcomeOfferBannerComponent,
       GiveawayMyEntriesComponent,
       BookingPriceComponent,

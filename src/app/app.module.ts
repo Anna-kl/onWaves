@@ -16,6 +16,7 @@ import { NavigationFailureComponent } from './components/navigation-failure/navi
 import { BrowserModule, HAMMER_LOADER, provideClientHydration } from '@angular/platform-browser';
 
 import { MainPageComponent } from './pages/main-page.component';
+import { HomeFeedInteractionsComponent } from './pages/home/home-feed-interactions.component';
 import { SliderComponent } from './slider/slider.component';
 import { ModalEnterDataComponent } from './components/modals/register-profile/modal-enter-data/modal-enter-data.component';
 import { ModalRegisterComponent } from './components/modals/register-profile/modal-register/modal-register.component';
@@ -136,7 +137,7 @@ registerLocaleData(localeRu, 'ru');
     ConfirmEmailComponent,
     RegisterEmailCodeComponent
   ],
-    imports: [PromotionPublicationsComponent, PromotionLegacyDirective,
+    imports: [HomeFeedInteractionsComponent, PromotionPublicationsComponent, PromotionLegacyDirective,
     NgxMaskDirective,
     NgxMaskPipe,
     BrowserModule,

@@ -1,0 +1,67 @@
+<div class="ow-feed-scroll" #viewport (scroll)="scroll()" (wheel)="wheel($event)" tabindex="0"
+     aria-label="Фото и видео работ">
+  <article class="ow-feed-slide" *ngFor="let work of works; let i = index; trackBy: trackWork"
+           [attr.aria-hidden]="i !== index">
+    <ng-container *ngIf="show(i)">
+      <ng-container *ngIf="frames(work) as media">
+        <div class="ow-feed-frames" #strip [class.ow-feed-frames--group]="media.length > 1"
+             (scroll)="i === index && framesScrolled($event)">
+          <div class="ow-feed-frame" *ngFor="let frame of media; let j = index; trackBy: trackFrame">
+            <ng-container *ngIf="!failed.has(frame.url); else unavailable">
+              <video *ngIf="frame.video && i === index && j === frameIndex; else still"
+                     #player [src]="frame.url" [poster]="frame.poster || ''" [muted]="muted" playsinline loop preload="auto"
+                     (loadeddata)="loading = false; play(false)" (waiting)="loading = true" (canplay)="loading = false"
+                     (play)="playing = true; started.emit(frame.url)"
+                     (pause)="stopped()" (error)="failed.add(frame.url)"></video>
+              <ng-template #still>
+                <img *ngIf="(!frame.video && (i === index || j === 0)) || frame.poster"
+                     [src]="frame.video ? frame.poster : frame.url" [alt]="frame.caption || work.card.caption || ''"
+                     [class.ow-feed-photo]="!frame.video" [attr.role]="frame.video ? null : 'button'"
+                     [attr.tabindex]="!frame.video && i === index && j === frameIndex ? 0 : -1"
+                     [attr.aria-label]="frame.video ? null : 'Открыть фото крупным планом'"
+                     (click)="!frame.video && zoom.emit(frame)"
+                     (keydown.enter)="!frame.video && zoom.emit(frame)"
+                     (keydown.space)="$event.preventDefault(); !frame.video && zoom.emit(frame)"
+                     decoding="async" (error)="!frame.video && failed.add(frame.url)">
+              </ng-template>
+              <div class="ow-feed-media-controls" *ngIf="frame.video && i === index && j === frameIndex">
+                  <button type="button" class="ow-feed-play-toggle" (click)="togglePlayback()" [attr.aria-label]="playing ? 'Пауза' : 'Воспроизвести'">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path *ngIf="!playing" d="M8 5v14l11-7Z"/>
+                      <ng-container *ngIf="playing"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></ng-container>
+                    </svg>
+                  </button>
+                  <button type="button" class="ow-feed-sound-toggle" (click)="toggleSound()" [attr.aria-label]="muted ? 'Включить звук' : 'Выключить звук'"
+                          [attr.aria-pressed]="!muted">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m11 5-6 4H2v6h3l6 4V5Z"/>
+                      <path *ngIf="muted" d="m16 9 5 6m0-6-5 6"/>
+                      <path *ngIf="!muted" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+                    </svg>
+                  </button>
+              </div>
+              <span class="ow-feed-loading" role="status" *ngIf="frame.video && i === index && j === frameIndex && loading">
+                Загрузка видео…
+              </span>
+            </ng-container>
+            <ng-template #unavailable>
+              <div class="ow-feed-media-error" role="status">
+                <p>{{ frame.video ? 'Видео не загрузилось' : 'Фото не загрузилось' }}</p>
+                <button type="button" (click)="retry(frame.url)">Повторить</button>
+              </div>
+            </ng-template>
+            <span class="ow-feed-frame-caption" *ngIf="media.length > 1 && frame.caption">{{ frame.caption }}</span>
+          </div>
+        </div>
+        <div class="ow-feed-frame-nav" *ngIf="i === index && media.length > 1">
+          <button type="button" aria-label="Предыдущий кадр" [disabled]="frameIndex === 0" (click)="switchFrame(-1)">‹</button>
+          <span>{{ frameIndex + 1 }} / {{ media.length }}</span>
+          <button type="button" aria-label="Следующий кадр" [disabled]="frameIndex === media.length - 1" (click)="switchFrame(1)">›</button>
+        </div>
+      </ng-container>
+    </ng-container>
+  </article>
+  <article class="ow-feed-slide ow-feed-end" [attr.aria-hidden]="index !== works.length">
+    <h2>Вы посмотрели все работы</h2>
+  </article>
+</div>

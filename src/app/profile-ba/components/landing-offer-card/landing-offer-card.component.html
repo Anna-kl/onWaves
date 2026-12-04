@@ -13,6 +13,7 @@
   <ng-template #offerMedia>
     <app-promo-media-carousel *ngIf="showCarousel"
       [media]="carouselMedia" [title]="offer.title || 'Фото и видео акции'"
+      [allowPhotoExpand]="!!mediaMaster && !preview"
       (videoStart)="videoStart.emit($event)" (videoExpand)="openVideo($event)">
     </app-promo-media-carousel>
 
@@ -38,6 +39,8 @@
           [alt]="cellingsHero ? cellingsH1 : offer.title"
           [class.offer__frame--contain]="coverContain"
           (load)="onCoverLoad($event)">
+        <button *ngIf="hero.kind === mediaKind.Image && mediaMaster && !preview" type="button" class="offer__photo-open"
+          (click)="openVideo(hero)">Открыть фото</button>
       </ng-container>
       <span class="offer__cover-ph" *ngIf="!cover">фото работы мастера</span>
     </div>

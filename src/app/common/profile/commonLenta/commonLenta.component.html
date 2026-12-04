@@ -39,11 +39,6 @@
       <p *ngIf="!post.isLeaveComment">Комментарии к публикации закрыты.</p>
       <ng-container *ngIf="post.isLeaveComment">
         <ng-container *ngIf="draft(postId) as entry">
-          <div *ngIf="needsLogin(entry); else commentForm" class="feed-post__login">
-            <p *ngIf="!entry.error">Войдите, чтобы оставить комментарий.</p>
-            <button type="button" class="btn-white" (click)="login()">Войти</button>
-          </div>
-          <ng-template #commentForm>
             <form (ngSubmit)="submit(post, postId, entry)">
               <label [for]="'comment-' + postId">Ваш комментарий</label>
               <textarea name="comment" [id]="'comment-' + postId" [(ngModel)]="entry.text"
@@ -57,7 +52,6 @@
                 </button>
               </div>
             </form>
-          </ng-template>
           <p *ngIf="entry.error" class="feed-post__error" role="alert">{{ entry.error }}</p>
         </ng-container>
       </ng-container>

@@ -2,23 +2,22 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, Inject, Input, PLATFORM_ID } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { CookieService } from 'ngx-cookie-service';
-import { finalize } from 'rxjs';
+import { finalize, map } from 'rxjs';
+import { PostStatus } from 'src/app/DTO/enums/postStatus';
 import { TypeImage } from 'src/app/DTO/enums/typeImage';
 import { IViewAnswerPost } from 'src/app/DTO/views/posts/IViewAnswerPost';
 import { IViewPost } from 'src/app/DTO/views/posts/IViewPost';
-import { ModalRegisterComponent } from 'src/app/components/modals/register-profile/modal-register/modal-register.component';
 import { getAddressProfile } from 'src/helpers/common/address';
 import { resolveAvatarUrl } from 'src/helpers/common/avatar1';
 import { PostService } from 'src/services/posts.service';
+import { GuestDiscussionService } from 'src/services/guest-discussion.service';
 
 interface CommentDraft {
   text: string;
   error: string;
   pending: boolean;
   request?: { id: string; text: string; profileId: string };
-  rejectedToken?: string;
 }
 
 @Component({
@@ -41,7 +40,7 @@ export class CommonLentaComponent {
   constructor(
     private api: PostService,
     private cookies: CookieService,
-    private modal: NgbModal,
+    private guests: GuestDiscussionService,
     private destroyRef: DestroyRef,
     @Inject(PLATFORM_ID) private platformId: object,
   ) {}
@@ -55,18 +54,9 @@ export class CommonLentaComponent {
     return draft;
   }
 
-  needsLogin(draft: CommentDraft): boolean {
-    const token = this.token;
-    return !token || token === draft.rejectedToken;
-  }
-
-  login(): void {
-    this.modal.open(ModalRegisterComponent, { centered: true });
-  }
-
   submit(post: IViewPost, id: string, draft: CommentDraft): void {
     const token = this.token;
-    if (!token || token === draft.rejectedToken || !post.isLeaveComment || draft.pending) return;
+    if (!post.isLeaveComment || draft.pending) return;
     const text = draft.text.trim();
     if (!text || text.length > this.limit) {
       draft.error = 'Введите комментарий длиной от 1 до 150 символов.';
@@ -79,27 +69,26 @@ export class CommonLentaComponent {
     }
     draft.pending = true;
     draft.error = '';
-    this.api.saveComment(id, text, draft.request.id, token).pipe(
+    const requestId = draft.request.id;
+    const signed = token ? this.api.saveComment(id, text, requestId, token).pipe(map(result => {
+      if (result.code !== 201 || !result.data?.id) throw new Error(result.message);
+      return result.data as IViewAnswerPost;
+    })) : null;
+    this.guests.withContact(signed, () => this.guests.comment('post', id, requestId, text).pipe(map(comment => ({
+      id: comment.id, displayName: comment.name, text: comment.text, dateCreated: new Date(comment.dateCreated),
+      profile: null, parentId: id, postStatus: PostStatus.Active, profileUserId: '',
+    })))).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => { draft.pending = false; }),
     ).subscribe({
-      next: result => {
-        if (result.code !== 201 || !result.data?.id) {
-          draft.error = result.message || 'Не удалось отправить комментарий. Попробуйте ещё раз.';
-          return;
-        }
-        const comment = result.data as IViewAnswerPost;
+      next: comment => {
         this.appendComment(post, comment);
         draft.text = '';
         draft.request = undefined;
       },
-      error: (error: HttpErrorResponse) => {
-        if (error.status === 401) {
-          draft.rejectedToken = token;
-          draft.error = 'Сессия завершилась. Войдите снова, чтобы отправить комментарий.';
-          return;
-        }
-        draft.error = error.error?.message || 'Не удалось отправить комментарий. Попробуйте ещё раз.';
+      error: (error: unknown) => {
+        const message = error instanceof HttpErrorResponse ? error.error?.message : error instanceof Error ? error.message : '';
+        draft.error = message || 'Не удалось отправить комментарий. Попробуйте ещё раз.';
       },
     });
   }

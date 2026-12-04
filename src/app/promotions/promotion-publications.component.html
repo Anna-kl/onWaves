@@ -1,8 +1,14 @@
 <ng-container *ngIf="state$ | async as state">
   <p class="publication-error" *ngIf="state.failed && !compact && placement !== 'coupon_popup'">Предложения сейчас не удалось проверить.</p>
   <ng-container *ngFor="let p of items(state)">
-    <app-giveaway-featured-post *ngIf="placement === 'home_featured' && p.facts.giveaway?.featuredPost; else promotion"
-      [campaign]="p.facts.giveaway!"></app-giveaway-featured-post>
+    <ng-container *ngIf="p.facts.giveaway as campaign; else promotion">
+      <app-giveaway-banner *ngIf="onHome && campaign.homeResults; else existingGiveaway"
+        [load]="{kind: 'ready', value: campaign}" variant="home"></app-giveaway-banner>
+      <ng-template #existingGiveaway>
+        <app-giveaway-featured-post *ngIf="placement === 'home_featured' && campaign.featuredPost; else promotion"
+          [campaign]="campaign"></app-giveaway-featured-post>
+      </ng-template>
+    </ng-container>
     <ng-template #promotion>
       <div class="publication-overlay" *ngIf="placement === 'coupon_popup'" (click)="closed.emit()"></div>
       <article class="publication" [class.publication--compact]="compact" [class.publication--popup]="placement === 'coupon_popup'"
@@ -12,6 +18,8 @@
         <ng-container *ngIf="image(p) as url">
           <figure *ngIf="!imageErrors.has(p.id + url)" class="publication__media">
             <img [src]="url" [alt]="p.content.imageAlt || ''" loading="lazy" (error)="imageErrors.add(p.id + url)">
+            <button *ngIf="openMediaAllowed(p) && !compact" type="button" class="publication__open-photo"
+              (click)="openMedia(p, url)">Открыть фото</button>
           </figure>
         </ng-container>
         <div class="publication__body">
@@ -49,6 +57,7 @@
           <div *ngIf="!videoErrors.has(p.id + video.url); else unavailableVideo" class="publication__video-frame">
             <app-video-player [url]="video.url" [poster]="video.posterUrl || ''"
               [autoplay]="false" [viewportAutoplay]="false" [warmup]="false" [fullFrame]="true"
+              [expandable]="openMediaAllowed(p)" [expandOnPlay]="openMediaAllowed(p)" (expand)="openMedia(p, video)"
               (unavailable)="videoErrors.add(p.id + video.url)"></app-video-player>
           </div>
           <ng-template #unavailableVideo><p>Видео сейчас недоступно.</p></ng-template>

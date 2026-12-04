@@ -1,17 +1,20 @@
 <!-- МОИ ЗАПИСИ БА-->
 <main id="top">
   <!-- Фон-->
-  <div class="cont-vert w100" style="background: #FAFAFC;  padding-bottom: 20px;" >
+  <div class="cont-vert w100 notes-shell" [class.notes-shell--journal]="isMyNote()">
     <!-- Лист 1200 background-color: aqua; -->
-    <div class="cont-horiz w100 " 
-      style=" background-color: #fff;  max-width: 1200px; padding: 0px 20px 50px 20px;">
-      <div class="cont-vert-center-start list1200 left-right20" 
-        style=" max-width: 960px;">
+    <div class="cont-horiz w100 notes-sheet">
+      <div class="cont-vert-center-start list1200 notes-content">
         <!--  Мои записи -->
-        <div class="w100 cont-horiz-start-start">
-          <h3 class="margin-top-bottom30" *ngIf="isMyNote()">
-            Мои записи
-          </h3>
+        <div class="notes-heading w100" *ngIf="isMyNote()">
+          <div>
+            <h1>Мои записи</h1>
+            <p *ngIf="profileName" class="notes-profile-name">{{ profileName }}</p>
+          </div>
+          <div class="notes-mode" role="group" aria-label="Вид расписания">
+            <button type="button" [attr.aria-pressed]="mode === 'day'" (click)="setMode('day')">День</button>
+            <button type="button" [attr.aria-pressed]="mode === 'week'" (click)="setMode('week')">Неделя</button>
+          </div>
         </div>
         <div class="cont-horiz-start margin-bottom50 w100" *ngIf="!isMyNote()">
           <a class="cont-horiz btn-back" (click)="returnToNote()">
@@ -24,23 +27,29 @@
             <h1>Добавить вручную</h1>
           </div>
         </div> 
-        <div class="w100 margin-bottom30" >
+        <div class="w100 margin-bottom30" *ngIf="!isMyNote() || legacyJournal">
           <app-calendar (onDate)="onDate($event)" [userId]="id" [today]="today" [isUpdate]="(recordId || '') + ':' + calendarStamp">
           </app-calendar>
         </div>
-        <div class="calendar-dayoff-label" *ngIf="!isWorkDay" role="status" aria-live="polite">
+        <div class="calendar-dayoff-label" *ngIf="!isWorkDay && (!isMyNote() || legacyJournal)" role="status" aria-live="polite">
           <span class="calendar-dayoff-label__icon" aria-hidden="true">📅</span>
           <div class="calendar-dayoff-label__text">
             <div class="calendar-dayoff-label__title">Нерабочий день</div>
             <div class="calendar-dayoff-label__subtitle">На выбранную дату запись недоступна</div>
           </div>
         </div>
+        <app-weekly-notes *ngIf="isMyNote() && id && !legacyJournal" class="w100"
+                          [profileId]="id" [selected]="weekDate" [mode]="mode" [revision]="calendarStamp" [initialPoint]="weekPoint"
+                          (activeDay)="syncActiveDay($event)" (pointSelected)="weekPoint = $event"
+                          (daySelected)="openDay($event)" (visitSelected)="openVisit($event)"
+                          (addSelected)="addFromWeek($event)" (legacyRequested)="openLegacyJournal()">
+        </app-weekly-notes>
         <!-- Деление \src\app\profile-ba\notes\notes-routing.module.ts -->
         <!-- 1. Записи БА -->
         <!-- src\app\profile-ba\notes\ba-notes\ba-notes.component.html-->
         <!-- 2. Добаить запись БА -->
         <!--src\app\profile-ba\notes\add-record-ba\add-record-ba.component.html-->
-        <router-outlet></router-outlet>
+        <div class="notes-outlet w100" [class.notes-outlet--journal]="isMyNote() && !legacyJournal"><router-outlet></router-outlet></div>
       </div>
     </div>
   </div>

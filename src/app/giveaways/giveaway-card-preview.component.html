@@ -1,0 +1,16 @@
+<main class="card-preview">
+  <header class="card-preview__toolbar">
+    <div>
+      <p>Предпросмотр · dev</p>
+      <h1>Карточка для главной</h1>
+    </div>
+    <label>Состояние
+      <select [value]="state" (change)="selectState($event)">
+        <option *ngFor="let option of states" [value]="option.value">{{ option.label }}</option>
+      </select>
+    </label>
+  </header>
+  <app-giveaway-banner [load]="load" [commentEntry]="commentEntry" variant="home"></app-giveaway-banner>
+  <p class="card-preview__empty" *ngIf="hidden">В этом состоянии карточка скрыта на главной.</p>
+  <aside class="card-preview__note">Макет с согласованными номиналами. Кнопка открывает тестовую публикацию с комментариями. Конкурс не запущен.</aside>
+</main>

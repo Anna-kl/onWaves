@@ -3,16 +3,23 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { CommonComponentsModule } from '../common/common.module';
 import { GiveawayFeaturedPostComponent } from '../giveaways/giveaway-featured-post.component';
+import { GiveawayBannerComponent } from '../giveaways/giveaway-banner.component';
 import { PromotionPublication, PromotionPublicationsService, PublicationBatch } from '../../services/promotion-publications.service';
 import { formatRub } from '../../helpers/common/welcome-coupon';
 import { PromoActionKind } from '../DTO/enums/promoActionKind';
 import { IPromoAction } from '../DTO/views/landing/IPromoAction';
 import { ILandingOffer } from '../DTO/views/landing/ILandingOffer';
+import { IPromoMedia } from '../DTO/views/landing/IPromoMedia';
+import { PromoMediaKind } from '../DTO/enums/promoMediaKind';
+import { AlbumsService } from '../../services/albums.service';
+import { MediaFeedLauncher } from '../common/modals/card-detail-modal/media-feed-launcher.service';
+import { promotionGuide } from '../common/modals/card-detail-modal/promotion-media-feed';
 
 const PUBLICATION_LIMIT = 20;
 
 @Component({selector:'app-promotion-publications',standalone:true,
-  imports:[CommonModule,RouterModule,CommonComponentsModule,GiveawayFeaturedPostComponent],
+  providers:[AlbumsService],
+  imports:[CommonModule,RouterModule,CommonComponentsModule,GiveawayFeaturedPostComponent,GiveawayBannerComponent],
   templateUrl:'./promotion-publications.component.html',styleUrls:['./promotion-publications.component.scss']})
 export class PromotionPublicationsComponent {
   @Input() placement='profile';
@@ -28,14 +35,19 @@ export class PromotionPublicationsComponent {
   readonly rub=formatRub;
   imageErrors=new Set<string>();
   videoErrors=new Set<string>();
-  constructor(private publications:PromotionPublicationsService){}
+  constructor(private publications:PromotionPublicationsService, private mediaFeed:MediaFeedLauncher,
+    private albums:AlbumsService){}
   get compact():boolean{return this.placement==='home_master_card'||this.placement==='catalog_master_card';}
+  get onHome(): boolean { return this.placement === 'home' || this.placement === 'home_featured'; }
+
   items(state: PublicationBatch): PromotionPublication[] {
     const profileIds = this.hideProfileDuplicates
       ? new Set(this.matchingItems(state, 'profile').slice(0, PUBLICATION_LIMIT).map(p => p.id))
       : null;
+    const featured = this.placement === 'home' ? this.matchingItems(state, 'home_featured')[0] : null;
     return this.matchingItems(state, this.placement)
-      .filter(p => !profileIds?.has(p.id))
+      .filter(p => !profileIds?.has(p.id)
+        && !(p.sourceType === 'giveaway' && p.id === featured?.id && p.facts.giveaway?.homeResults))
       .slice(0, this.placement === 'home_featured' ? 1 : PUBLICATION_LIMIT);
   }
 
@@ -55,6 +67,26 @@ export class PromotionPublicationsComponent {
     return [...(p.content.offer.media??[]).filter(m=>m.kind===0).map(m=>m.url),...(p.content.offer.galleryUrls??[])].filter((url,index,all)=>all.indexOf(url)===index&&url!==this.image(p));
   }
   video(p:PromotionPublication){return p.content.offer.media?.find(m=>m.kind===1);}
+
+  openMediaAllowed(p: PromotionPublication): boolean {
+    return !!p.masterId && !!p.masterSlug && this.placement !== 'coupon_popup' && p.sourceType !== 'giveaway';
+  }
+
+  openMedia(p: PromotionPublication, choice: string | IPromoMedia): void {
+    if (!this.openMediaAllowed(p)) return;
+    const photo = (url: string): IPromoMedia => ({ kind: PromoMediaKind.Image, url });
+    const selected = typeof choice === 'string' ? photo(choice) : choice;
+    const cover = this.image(p);
+    const assets = [...(cover ? [photo(cover)] : []), ...(p.content.offer.media ?? []), ...this.gallery(p).map(photo)];
+    const seats = p.facts.seats;
+    const serviceIds = seats?.services.map(service => service.serviceId) ??
+      (p.content.offer.serviceId ? [p.content.offer.serviceId] : []);
+    const prices = p.canBook && p.status === 'open' && seats ? Object.fromEntries(
+      seats.services.map(service => [service.serviceId, this.rub(service.clientPays)])) : undefined;
+    this.mediaFeed.open(promotionGuide(p.content.offer, {
+      id: p.masterId, slug: p.masterSlug, canBook: p.canBook && p.status === 'open'
+    }, selected, assets, this.albums, seats?.code, serviceIds, prices));
+  }
   badge(p:PromotionPublication):string {
     return p.badgeText;
   }

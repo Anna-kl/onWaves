@@ -675,3 +675,88 @@
   color: #006174;
   text-decoration: underline;
 }
+.visit-card-header .accordion_tab_time_line { width: 3px; height: 54px; }
+.visit-card-time { min-height: 48px; margin-right: clamp(12px, 3vw, 28px); }
+
+::ng-deep .booking-week-drawer {
+  .modal-dialog {
+    width: min(100%, 500px);
+    max-width: none;
+    margin: 0 0 0 auto;
+    transform: translateX(100%);
+    transition: transform 230ms cubic-bezier(.2, .75, .3, 1);
+  }
+  .modal-content {
+    border: 0;
+    padding: 0;
+    border-radius: 18px 0 0 18px;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+}
+::ng-deep .booking-week-drawer.show .modal-dialog { transform: none; }
+::ng-deep .booking-week-backdrop.show { opacity: .46; }
+
+.visit-drawer { position: relative; padding: clamp(12px, 4vw, 22px); }
+.visit-drawer__grab { display: none; }
+.visit-drawer__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.visit-drawer__heading h2 { margin: 0; color: #043c48; font-size: 15px; }
+.visit-drawer__heading button {
+  position: absolute;
+  right: clamp(12px, 4vw, 22px);
+  top: 14px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #c8dce2;
+  border-radius: 50%;
+  background: #f3f6f8;
+  color: #006174;
+  font-size: 22px;
+  cursor: pointer;
+}
+.visit-drawer__heading button:focus-visible { outline: 2px solid #006174; outline-offset: 3px; }
+.visit-drawer__client { display: flex; align-items: center; gap: 10px; margin: 5px 53px 11px 0; min-height: 46px; }
+.visit-drawer__client img { height: 46px; width: 46px; object-fit: cover; border-radius: 50%; }
+.visit-drawer__client h3 { margin: 0 0 4px; font-size: 18px; }
+.visit-drawer__client small { margin-left: 6px; color: #4a6374; }
+.drawer-status { border-radius: 5px; background: #f1ecfc; color: #553590; font-size: 11px; padding: 2px 6px; font-weight: 650; }
+.drawer-status.done { background: #e8f4e9; color: #247044; }
+.drawer-status.pending { background: #fff2d6; color: #855500; }
+.visit-drawer__summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 8px;
+  border: 1px solid #cfe7e7;
+  border-radius: 11px;
+  background: #eff8f7;
+  color: #043c48;
+  overflow-wrap: anywhere;
+}
+.visit-drawer__summary span { display: block; margin-top: 2px; color: #006174; font-size: 13px; }
+.visit-drawer .ba-my-notes { border-radius: 9px; margin-bottom: 6px; }
+.visit-drawer .visit-facts { background: #f5f8fa; border: 1px solid #e4edf0; border-radius: 10px; margin-bottom: 8px; }
+.visit-drawer .visit-facts .wrap { margin-block: 9px; }
+.visit-drawer .сommunication { display: grid; gap: 8px; padding: 0 !important; }
+.visit-drawer .btns-actions { display: grid; justify-items: stretch; gap: 7px; }
+.visit-drawer .btns-actions :is(.btn-reschedule, .stl-cancel) { min-height: 44px; margin: 0; }
+.visit-drawer .btns-actions .btn-reschedule { width: 100%; justify-content: center; border-radius: 11px; }
+
+@media (max-width: 899px) {
+  ::ng-deep .booking-week-drawer.modal {
+    display: flex !important;
+    align-items: flex-end;
+  }
+  ::ng-deep .booking-week-drawer .modal-dialog { width: 100%; transform: translateY(100%); }
+  ::ng-deep .booking-week-drawer.show .modal-dialog { transform: none; }
+  ::ng-deep .booking-week-drawer .modal-content { border-radius: 24px 24px 0 0; height: auto; max-height: 88dvh; }
+  .visit-drawer { padding-top: 1px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .visit-drawer__heading button { top: 27px; }
+  .visit-drawer__grab { display: grid; place-items: center; min-height: 25px; touch-action: none; }
+  .visit-drawer__grab span { width: 40px; height: 5px; border-radius: 10px; background: #d3dfe5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::ng-deep .booking-week-drawer .modal-dialog { transition: none; }
+}

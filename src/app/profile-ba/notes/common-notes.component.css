@@ -1,0 +1,48 @@
+.notes-shell { background: #fafafc; padding-bottom: 20px; }
+.notes-shell--journal { background: #eff5f5; }
+.notes-sheet { background: #fff; max-width: 1200px; padding: 0 20px 50px; }
+.notes-content { max-width: 960px; min-width: 0; width: 100%; }
+.notes-shell--journal .notes-sheet { background: transparent; padding-inline: 14px; }
+.notes-shell--journal .notes-content { max-width: 1160px; }
+@media (min-width: 900px) {
+  .notes-outlet--journal { padding-left: max(300px, calc((100% - 20px) / 3.7 + 20px)); }
+}
+.notes-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 16px;
+}
+.notes-heading h1 {
+  margin: 0;
+  color: #043c48;
+  font-size: clamp(20px, 4vw, 32px);
+}
+.notes-profile-name { color: #4a6374; font-size: 13px; margin: 3px 0 0; }
+.notes-mode {
+  display: flex;
+  padding: 3px;
+  border: 1px solid #d5e3e7;
+  border-radius: 12px;
+  background: #e9f0f2;
+}
+.notes-mode button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #355666;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.notes-mode button[aria-pressed='true'] {
+  background: #fff;
+  color: #006174;
+  box-shadow: 0 1px 5px #043c4826;
+}
+.notes-mode button:focus-visible { outline: 2px solid #006174; outline-offset: 2px; }

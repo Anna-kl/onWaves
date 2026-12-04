@@ -11,6 +11,8 @@
           <img class="promo-carousel__backdrop" [src]="item.url" alt="" aria-hidden="true" draggable="false">
           <img class="promo-carousel__image" [src]="item.url" [alt]="title + ' — фото ' + (i + 1)"
             draggable="false" (error)="removeUnavailable()">
+          <button *ngIf="allowPhotoExpand" type="button" class="promo-carousel__photo-open"
+            (click)="expandVideo(item)">Открыть фото</button>
         </ng-container>
         <app-video-player *ngIf="item.kind === mediaKind.Video" class="offer__frame--contain"
           [url]="item.url" [poster]="item.posterUrl || null" [compact]="true" [warmup]="false"

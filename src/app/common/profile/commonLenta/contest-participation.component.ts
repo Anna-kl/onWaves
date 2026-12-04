@@ -5,20 +5,27 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { CookieService } from 'ngx-cookie-service';
+import { NgxMaskDirective } from 'ngx-mask';
 import { firstValueFrom } from 'rxjs';
 import { PostStatus } from 'src/app/DTO/enums/postStatus';
 import { IViewAnswerPost } from 'src/app/DTO/views/posts/IViewAnswerPost';
+import { ruPhoneMaskInput, ruPhoneOrNull } from 'src/helpers/common/phone';
 import { ContestAction, ContestView, PostService } from 'src/services/posts.service';
 
 @Component({
   standalone: true,
   selector: 'app-contest-participation',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgxMaskDirective],
   templateUrl: './contest-participation.component.html',
   styleUrls: ['./contest-participation.component.scss'],
 })
 export class ContestParticipationComponent implements OnInit {
+  readonly phoneMaskInput = ruPhoneMaskInput;
   @Input({ required: true }) postId!: string;
+  @Input() imageId?: string;
+  @Input() showForm = true;
+  @Input() externalLike = false;
+  @Output() resolved = new EventEmitter<void>();
   @Output() published = new EventEmitter<IViewAnswerPost>();
   @ViewChild('contactForm') private contactForm!: TemplateRef<unknown>;
   contest: ContestView | null = null;
@@ -48,7 +55,7 @@ export class ContestParticipationComponent implements OnInit {
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platform)) return;
     this.contestToken = this.storedSession() ?? '';
-    this.api.readContest(this.postId, this.contestToken).pipe(takeUntilDestroyed(this.lifetime)).subscribe({
+    this.api.readContest(this.postId, this.contestToken, this.imageId).pipe(takeUntilDestroyed(this.lifetime)).subscribe({
       next: contest => {
         this.contest = contest;
         this.loaded = true;
@@ -59,8 +66,13 @@ export class ContestParticipationComponent implements OnInit {
         this.masters = [...masters].map(([id, name]) => ({ id, name }))
           .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
         this.selectMaster(this.masters.length === 1 ? this.masters[0].id : null);
+        this.resolved.emit();
       },
-      error: () => { this.error = 'Не удалось загрузить условия. Обновите публикацию.'; },
+      error: () => {
+        this.loaded = true;
+        this.error = 'Не удалось загрузить условия. Обновите публикацию.';
+        this.resolved.emit();
+      },
     });
   }
 
@@ -76,10 +88,6 @@ export class ContestParticipationComponent implements OnInit {
     const services = this.services;
     this.serviceId = services.length === 1 ? services[0].id : null;
     this.error = '';
-  }
-
-  get phoneContact(): boolean {
-    return /^\s*\+?[\d(]/.test(this.contact);
   }
 
   get openStatus(): string {
@@ -115,9 +123,10 @@ export class ContestParticipationComponent implements OnInit {
       rulesVersion: this.contest.rulesVersion,
       serviceId: this.action === 'comment' ? this.serviceId : null,
       text: this.action === 'comment' ? this.text : null,
-      name: fromForm && this.requiresName ? this.name : null, contact: fromForm ? this.contact : null,
+      name: fromForm && this.requiresName ? this.name : null, contact: fromForm ? ruPhoneOrNull(this.contact) : null,
       source: this.source(), allowFollowup: fromForm && this.action === 'comment' && this.allowFollowup,
       like: this.action === 'like' ? !this.contest.liked : null,
+      imageId: this.imageId,
     };
     const fingerprint = JSON.stringify(draft);
     if (this.request?.draft !== fingerprint) this.request = { id: crypto.randomUUID(), draft: fingerprint };

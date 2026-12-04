@@ -14,7 +14,7 @@ describe('Portfolio album order', () => {
     };
     const component = new AlbumsShowComponent(null!, { getImages: (id: string) => of(data[id]) } as AlbumsService,
       null!, null!, null!, null!, { select: () => of({ isUpdate: false }) } as unknown as Store,
-      { clear: () => {}, warmCards: () => {} } as unknown as PageMediaCacheService, null!);
+      { clear: () => {}, warmCards: () => {} } as unknown as PageMediaCacheService, null!, null!);
     component.albums = [{ id: 'manicure' }, { id: 'ideas' }] as IAlbumWithFoto[];
     component.selectTab(null);
     expect(component.displayCards.map(item => item.id)).toEqual(['first', 'second', 'ai']);

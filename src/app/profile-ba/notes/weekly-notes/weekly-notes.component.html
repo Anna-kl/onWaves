@@ -1,0 +1,202 @@
+<section class="week-layout" aria-label="Расписание мастера" *ngIf="week$ | async as state">
+  <aside class="week-sidebar">
+    <div class="week-navigation">
+      <div class="week-range" role="group" aria-label="Переключение недель">
+        <button type="button" aria-label="Предыдущая неделя" [disabled]="!anchor" (click)="moveWeek(-1)">‹</button>
+        <button type="button" class="week-range__month" [disabled]="!anchor"
+                [attr.aria-expanded]="monthOpen" (click)="toggleMonth()">
+          <strong>{{ rangeLabel(anchor) }}</strong>
+          <span>{{ monthOpen ? 'Свернуть месяц' : 'Показать месяц' }}</span>
+        </button>
+        <button type="button" aria-label="Следующая неделя" [disabled]="!anchor" (click)="moveWeek(1)">›</button>
+      </div>
+      <ng-container *ngIf="monthOpen; else weekDates">
+        <div class="month-nav" role="group" aria-label="Переключение месяцев">
+          <button type="button" aria-label="Предыдущий месяц" (click)="moveMonth(-1)">‹</button>
+          <strong>{{ monthLabel }}</strong>
+          <button type="button" aria-label="Следующий месяц" (click)="moveMonth(1)">›</button>
+        </div>
+        <div class="date-grid date-grid--labels" aria-hidden="true">
+          <span *ngFor="let label of weekdays">{{ label }}</span>
+        </div>
+        <ng-container *ngFor="let row of monthRows">
+          <button *ngIf="mode === 'week'; else monthDays" type="button" class="date-grid month-row"
+                  [class.selected]="row[0] === anchor" [attr.aria-pressed]="row[0] === anchor"
+                  [attr.aria-label]="'Неделя ' + rangeLabel(row[0])" (click)="selectWeek(row[0])">
+            <span *ngFor="let date of row" [class.outside-month]="date.slice(0, 7) !== month"
+                  [class.today]="date === today">{{ +date.slice(-2) }}</span>
+          </button>
+          <ng-template #monthDays>
+            <div class="date-grid month-days">
+              <button type="button" *ngFor="let date of row" class="date-chip" [class.today]="date === today"
+                      [class.outside-month]="date.slice(0, 7) !== month"
+                      [class.selected]="state.week && date === selectedDay(state.week).date"
+                      [attr.aria-label]="dayLabel(date)" (click)="chooseDate(date)">{{ +date.slice(-2) }}</button>
+            </div>
+          </ng-template>
+        </ng-container>
+      </ng-container>
+      <ng-template #weekDates>
+        <ng-container *ngIf="state.week as week">
+          <div class="date-grid date-grid--labels" aria-hidden="true">
+            <span *ngFor="let label of weekdays">{{ label }}</span>
+          </div>
+          <div class="date-grid">
+            <button type="button" *ngFor="let day of week.days" class="date-chip"
+                    [class.today]="day.date === week.today" [class.selected]="day.date === selectedDay(week).date"
+                    [class.has-window]="day.free.length > 0" [class.day-off]="!day.work"
+                    [attr.aria-current]="day.date === week.today ? 'date' : null"
+                    [attr.aria-label]="'Открыть день: ' + dayLabel(day.date)"
+                    (click)="chooseDate(day.date)">{{ +day.date.slice(-2) }}
+              <span class="date-chip__availability" *ngIf="day.work && day.date >= week.today" aria-hidden="true">
+                <span [style.width.%]="availability(day)"></span>
+              </span>
+            </button>
+          </div>
+        </ng-container>
+      </ng-template>
+    </div>
+    <div class="point-field" *ngIf="points.length > 1">
+      <label for="notes-week-point">Точка приёма</label>
+      <select id="notes-week-point" [value]="pointId || ''" (change)="selectPoint($any($event.target).value)">
+        <option *ngIf="hasGeneralSchedule" value="">Общий график</option>
+        <option *ngFor="let point of points" [value]="point.id">{{ point.label || 'Точка приёма' }}</option>
+      </select>
+    </div>
+    <p *ngIf="points.length === 1 && points[0].label" class="point-caption">{{ points[0].label }}</p>
+    <ng-container *ngIf="state.week as week">
+      <button *ngIf="nearest(week) as next" type="button" class="nearest-window" (click)="add(next.day, next.period)">
+        <span><strong>Ближайшее окно</strong><small>{{ next.day.date === week.today ? 'Сегодня · ' : '' }}{{ formatDate(next.day.date) }}</small></span>
+        <span><strong>{{ next.period.start }}–{{ next.period.end }}</strong><small>{{ duration(next.period) }}</small></span>
+        <span aria-hidden="true" class="nearest-window__plus">+</span>
+      </button>
+    </ng-container>
+  </aside>
+
+  <div class="week-agenda" [attr.aria-busy]="state.loading || null">
+    <div class="week-heading" *ngIf="mode === 'week'">
+      <h2>Занятость и окна</h2>
+      <div class="week-actions">
+        <button type="button" [attr.aria-pressed]="twoHours" (click)="twoHours = !twoHours; shareStatus = ''">Окна от 2 ч</button>
+        <button type="button" [disabled]="!state.week || !nearest(state.week)" (click)="state.week && share(state.week)">Поделиться</button>
+      </div>
+    </div>
+    <p class="week-share" *ngIf="shareStatus" role="status">{{ shareStatus }}</p>
+    <p class="week-state" *ngIf="state.loading" role="status">Загружаем расписание…</p>
+    <div class="week-state" *ngIf="state.error" role="alert">
+      <p>Не удалось загрузить расписание.</p>
+      <button type="button" (click)="load()">Повторить загрузку</button>
+      <button type="button" (click)="legacyRequested.emit()">Открыть дневной журнал</button>
+    </div>
+    <ng-container *ngIf="state.week as week">
+      <ng-container *ngIf="mode === 'week'; else daily">
+      <ul class="week-legend" aria-label="Обозначения">
+        <li><span class="free"></span>Свободно</li>
+        <li><span class="busy"></span>Занято</li>
+        <li><span class="pause"></span>Перерыв</li>
+        <li><span class="closed"></span>Закрыто</li>
+        <li><span class="outside"></span>Вне графика</li>
+      </ul>
+      <button *ngIf="week.days[0].date < week.today" class="toggle-past" type="button"
+              [attr.aria-expanded]="showPast" (click)="showPast = !showPast">
+        <span>Прошедшие дни · {{ pastRange(week) }}</span><strong>{{ showPast ? 'Скрыть' : 'Показать' }}</strong>
+      </button>
+      <p *ngIf="twoHours && !nearest(week)" class="week-notice">На этой неделе нет окон от 2 ч.</p>
+      <ng-container *ngFor="let day of week.days">
+        <article class="day-card" *ngIf="showPast || day.date >= week.today" [class.is-today]="day.date === week.today">
+          <div class="day-card__heading">
+            <button type="button" class="day-link" (click)="chooseDate(day.date)">{{ dayLabel(day.date) }}</button>
+            <span class="today-badge" *ngIf="day.date === week.today">Сегодня</span>
+            <button *ngIf="day.visits.length; else emptyCaption" type="button" class="day-caption"
+                    [attr.aria-expanded]="openDayVisits === day.date" (click)="toggleVisits(day.date)">
+              {{ caption(day) }} <span aria-hidden="true">{{ openDayVisits === day.date ? '⌄' : '›' }}</span>
+            </button>
+            <ng-template #emptyCaption><span class="day-caption">{{ caption(day) }}</span></ng-template>
+          </div>
+          <ng-container *ngIf="day.work || day.visits.length">
+            <div class="timeline" aria-hidden="true">
+              <span *ngIf="day.work as work" class="timeline-work"
+                    [style.left.%]="position(work.start)" [style.width.%]="position(work.end) - position(work.start)"></span>
+              <span *ngFor="let period of day.free" class="free"
+                    [style.left.%]="position(period.start)" [style.width.%]="position(period.end) - position(period.start)"></span>
+              <span *ngIf="day.break as period" class="pause"
+                    [style.left.%]="position(period.start)" [style.width.%]="position(period.end) - position(period.start)"></span>
+              <span *ngFor="let period of day.closed" class="closed"
+                    [style.left.%]="position(period.start)" [style.width.%]="position(period.end) - position(period.start)"></span>
+              <span *ngFor="let visit of day.visits" class="busy"
+                    [style.left.%]="position(visit.start)" [style.width.%]="position(visit.end) - position(visit.start)"></span>
+            </div>
+            <div class="timeline-ticks" aria-hidden="true"><span *ngFor="let tick of ticks">{{ tick }}</span></div>
+          </ng-container>
+          <p *ngIf="!day.work" class="day-note">Выходной</p>
+          <div *ngIf="day.work" class="day-hours">
+            <span>График {{ day.work.start }}–{{ day.work.end }}</span>
+            <span *ngIf="day.break as period">Перерыв {{ period.start }}–{{ period.end }}</span>
+            <span *ngFor="let period of day.closed">Закрыто {{ period.start }}–{{ period.end }}</span>
+          </div>
+          <div class="day-windows" *ngIf="eligible(day).length">
+            <button *ngFor="let window of eligible(day)" type="button"
+                    [attr.aria-label]="'Добавить запись, ' + dayLabel(day.date) + ', ' + window.start + '–' + window.end"
+                    (click)="add(day, window)">
+              <strong>{{ window.start }}–{{ window.end }}</strong><span>{{ duration(window) }}</span><span aria-hidden="true">+</span>
+            </button>
+          </div>
+          <p *ngIf="day.work && !eligible(day).length && day.date >= week.today" class="day-note">
+            {{ twoHours ? 'Нет окон от 2 ч' : 'Свободных окон нет' }}
+          </p>
+          <ul class="day-visits" *ngIf="openDayVisits === day.date">
+            <li *ngFor="let visit of day.visits">
+              <button type="button" (click)="openVisit(day.date, visit.id, $event)">
+                <strong>{{ visit.start }}<ng-container *ngIf="visit.end !== visit.start">–{{ visit.end }}</ng-container></strong>
+                <span>
+                  <b>{{ visit.client || 'Клиент' }}</b>
+                  <small *ngIf="visit.services.length">{{ visit.services.join(', ') }}</small>
+                </span>
+                <small class="visit-status">{{ statusLabels[visit.status] }}</small>
+                <span aria-hidden="true">›</span>
+              </button>
+            </li>
+          </ul>
+        </article>
+      </ng-container>
+      </ng-container>
+      <ng-template #daily>
+        <ng-container *ngIf="selectedDay(week) as day">
+          <div class="daily-heading">
+            <h2>{{ dayLabel(day.date) }}<ng-container *ngIf="day.date === week.today"> · сегодня</ng-container></h2>
+            <span>{{ caption(day) }} · свободных окон: {{ day.free.length }}</span>
+          </div>
+          <p *ngIf="!day.work" class="day-note day-note--off">Выходной</p>
+          <div class="daily-journal">
+            <ng-container *ngFor="let row of dayRows(day); trackBy: trackDayRow">
+              <button *ngIf="visitOf(row) as visit" type="button" class="daily-visit"
+                      [class.done]="visit.status === 3" [class.pending]="visit.status === 0"
+                      (click)="openVisit(day.date, visit.id, $event)">
+                <span class="daily-time"><strong>{{ visit.start }}</strong><small *ngIf="visit.end !== visit.start">{{ visit.end }}</small></span>
+                <span class="daily-avatar">
+                  <img *ngIf="visit.avatarUrl; else avatarInitials" [src]="avatar(visit.avatarUrl)" alt="">
+                  <ng-template #avatarInitials><span aria-hidden="true">{{ initials(visit.client) }}</span></ng-template>
+                </span>
+                <span class="daily-visit__body">
+                  <strong>{{ visit.client || 'Клиент' }}</strong>
+                  <small *ngIf="visit.services.length">{{ visit.services.join(', ') }}</small>
+                  <span class="daily-status">{{ statusLabels[visit.status] }}</span>
+                </span>
+                <strong class="daily-price" *ngIf="priceLabel(visit) as price">{{ price }}</strong>
+              </button>
+              <button *ngIf="row.kind === 'free'" type="button" class="daily-window" (click)="add(day, row.period)">
+                <span><strong>{{ row.period.start }}–{{ row.period.end }}</strong> · свободное окно · {{ duration(row.period) }}</span>
+                <b aria-hidden="true">+</b>
+              </button>
+              <div *ngIf="row.kind === 'break' || row.kind === 'closed'" class="daily-exception">
+                <span>{{ row.kind === 'break' ? 'Перерыв' : 'Закрыто' }}</span><strong>{{ row.period.start }}–{{ row.period.end }}</strong>
+              </div>
+            </ng-container>
+          </div>
+        </ng-container>
+      </ng-template>
+      <button *ngIf="canAdd(week)" class="add-visit" type="button"
+              (click)="add(mode === 'day' ? selectedDay(week) : undefined)">+ Запись</button>
+    </ng-container>
+  </div>
+</section>

@@ -91,7 +91,8 @@
 </div>
 
 <ng-template #serviceCard let-svc>
-  <article class="svc"
+  <article class="svc" #serviceCardTarget
+           [attr.id]="!canSetService && !isUpdate && svc.id ? 'service-' + svc.id : null"
            [class.is-checked]="svc.isChecked"
            [class.is-open]="!!svc.id && isExpanded(svc.id)"
            [class.svc--pick]="canSetService">
@@ -185,10 +186,13 @@
                 (expand)="openGalleryMedia(svc)"
                 (unavailable)="onVideoUnavailable(videoUrl)">
               </app-video-player>
-              <img *ngIf="!isVideoImg(img) && previewOf(img) as src"
-                   [src]="src"
-                   [alt]="svc.name"
-                   (click)="openGalleryMedia(svc, $event)">
+              <button *ngIf="!isVideoImg(img) && previewOf(img) as src"
+                      class="svc__hero-photo"
+                      type="button"
+                      [attr.aria-label]="'Открыть фото: ' + svc.name"
+                      (click)="openGalleryMedia(svc, $event)">
+                <img [src]="src" alt="">
+              </button>
             </ng-container>
           </div>
           <div class="svc__thumbs" *ngIf="imagesOf(svc).length > 1">

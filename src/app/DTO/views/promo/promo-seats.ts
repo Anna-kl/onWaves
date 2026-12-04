@@ -64,6 +64,7 @@ export interface PromoSeatState {
   /** 0 — скидка на услугу, 1 — купон только на услуги этого мастера. */
   benefitKind?: number;
   couponAmountRub?: number | null;
+  requiredCompletedVisits?: number | null;
   endsAt: string;
   visitDeadline: string;
   heroOfferId?: string | null;

@@ -93,11 +93,15 @@ export type HomeFeedKind = 'video' | 'photo' | 'post';
 export interface HomeFeedItem {
   id: string;
   kind: HomeFeedKind;
+  source: 'album' | 'post';
   date: Date;
   text: string;
   media: string | null;
   poster: string | null;
   master: HomeMaster;
+  originalMedia?: string | null;
+  serviceIds?: string[];
+  isContest?: boolean;
 }
 
 interface AlbumView {
@@ -259,7 +263,7 @@ export class HomeShowcaseService {
   }
 
   private seatPromoOf(state: PromoSeatState | null): HomePerks['promo'] {
-    if (!state || !state.services?.length || state.seatsLimit <= 0
+    if (!state || !state.services?.length || state.seatsLimit <= 0 || state.requiredCompletedVisits
       || !Number.isFinite(state.discountPercent) || state.discountPercent <= 0 || state.discountPercent > 100
       || HOME_FEED_STOP_WORDS.test([state.title, ...state.services.map(service => service.name)].join(' '))) return null;
     const now = Date.now();
@@ -409,30 +413,37 @@ export class HomeShowcaseService {
     const isVideo = Number(img.typeImage) === TypeImage.MP4;
     return {
       id: img.id,
+      source: 'album',
       kind: isVideo ? 'video' : 'photo',
       date: new Date(img.dateCreated),
       text: cleanText(img.description),
       media: isVideo ? img.url : (img.thumbUrl || img.url),
       poster: isVideo ? (img.thumbUrl || null) : null,
       master: m,
+      originalMedia: img.url,
+      serviceIds: img.serviceIds,
     };
   }
 
   private postItems(posts: IViewPost[], m: HomeMaster): HomeFeedItem[] {
     return posts
-      .filter(p => !p.parentId && !!(p.text || p.title))
-      .map(p => {
+      .filter(p => p.id && !p.parentId && !!(p.text || p.title))
+      .map((p): HomeFeedItem => {
         const img = p.images;
         const isVideo = !!img && Number(img.typeImage) === TypeImage.MP4;
         return {
-          id: String(p.id),
+          id: p.id!,
+          source: 'post',
           kind: img ? (isVideo ? 'video' : 'photo') : 'post',
           date: new Date(p.dateCreated),
           text: cleanText([p.title, p.text].filter(Boolean).join('. ')),
           media: img ? (isVideo ? img.url : (img.thumbUrl || img.url)) : null,
           poster: isVideo ? (img?.thumbUrl || null) : null,
           master: m,
-        } as HomeFeedItem;
+          originalMedia: img?.url,
+          serviceIds: img?.serviceIds,
+          isContest: p.contestEnabled || p.isСompetitive,
+        };
       });
   }
 }

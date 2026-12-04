@@ -1,9 +1,11 @@
 <app-promotion-publications [masterId]="id" placement="coupon_popup" [popupAllowed]="promotionPopupAllowed" (choose)="onWelcomeChoose()" (closed)="onPromotionPopupClosed()"></app-promotion-publications>
 <app-promotion-publications [masterId]="id" placement="services" [hideProfileDuplicates]="true"></app-promotion-publications>
 
-<app-albums-show [isEdit]=false [profileId]="id" [canBook]="canBook"></app-albums-show>
+<app-albums-show [isEdit]="false" [profileId]="id" [canBook]="canBook"
+  [masterName]="profile?.name" [masterCity]="profile?.address?.city"></app-albums-show>
 <div #servicesAnchor></div>
-<app-accordion [isUpdate]="false" [canSetService]="false" [canBook]="canBook" [profileId]="id" (setServices)="setServices($event)">
+<app-accordion [isUpdate]="false" [canSetService]="false" [canBook]="canBook" [profileId]="id"
+  [focusServiceId]="serviceToView$ | async" (setServices)="setServices($event)">
 </app-accordion>
 <div class="cont-vert-start-center wrap margin-top30" *ngIf="profile" #mapAnchor>
     <div class="margin-bottom40">
