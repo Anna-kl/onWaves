@@ -46,12 +46,18 @@
                       (click)="chooseDate()"
                       class="pick-bar__cta"
                       [disabled]="countService === 0"
-                      *ngIf="!businessProfile?.isPromo">
-                <span>{{ getTextBtn() }}</span>
+                      *ngIf="!businessProfile?.isPromo && !(negotiatedServices.length && chooseServices.length > 1)">
+                <span>{{ negotiatedServices.length ? 'Согласовать выезд' : getTextBtn() }}</span>
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                   <rect x="4" y="5" width="16" height="16" rx="3"/>
                   <path d="M8 3v4M16 3v4M4 10h16" stroke-linecap="round"/>
                 </svg>
+              </button>
+            </div>
+            <div *ngIf="!businessProfile?.isPromo && negotiatedServices.length && chooseServices.length > 1">
+              <p>Оформите согласуемый выезд отдельно. Остальные услуги останутся выбранными.</p>
+              <button type="button" class="pick-bar__cta" *ngFor="let service of negotiatedServices" (click)="chooseDate(service)">
+                Согласовать выезд · {{ service.name }}
               </button>
             </div>
           </section>

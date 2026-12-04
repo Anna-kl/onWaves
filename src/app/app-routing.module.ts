@@ -108,6 +108,12 @@ const routes: Routes = [
 
   { path: 'common/albums-phone', component: AlbumPhoneComponent, data: { noindex: true }},
   { path: 'common/foto-phone', component: FotoPhoneComponent, data: { noindex: true }},
+  { path: 'mobile-visit-requests', pathMatch: 'full',
+    loadComponent: () => import('./profile-ba/mobile-visit/mobile-visit.component').then(m => m.MobileVisitComponent),
+    data: { noindex: true, title: 'Запросы на выезд | OnWaves' }},
+  { path: 'mobile-visit-requests/:requestId',
+    loadComponent: () => import('./profile-ba/mobile-visit/mobile-visit.component').then(m => m.MobileVisitComponent),
+    data: { noindex: true, title: 'Запрос на выезд | OnWaves' }},
   {
     path: 'profile-user',
     data: { noindex: true },

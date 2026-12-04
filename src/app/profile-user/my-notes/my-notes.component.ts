@@ -46,6 +46,7 @@ interface ReviewState {
 export class MyNotesComponent implements OnInit {
 
   id!: string | null;
+  get requestedRecordId(): string | null { return this.route.snapshot.queryParamMap.get('recordId'); }
   records$: Observable<IViewRecordUser[] | null> | null = null;
   recordsLoadError = '';
   reviewActions: { [recordId: string]: ReviewState | undefined } = {};

@@ -136,7 +136,7 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
           switchMap(services => {
             const duration = services.reduce((sum, item) => sum + (item.duration ?? 0), 0);
             // Безлимит: слотов нет, duration=0. Не грузим календарь — сразу к оформлению.
-            if (services.every(service => service.isTimeUnlimited)) {
+            if (services.some(service => service.negotiateMobileVisit) || services.every(service => service.isTimeUnlimited)) {
               return this.profileService.getViewProfile(profileId).pipe(
                 map(profile => ({profile, services, duration, schedule: null as Schedule[] | null, skipSlots: true}))
               );
@@ -171,6 +171,16 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
         this.duration = duration;
         this.profileData.transferProfileBA(profile);
         this.profileData.transferChooseService(this.services);
+
+        const negotiated = services.find(service => service.negotiateMobileVisit);
+        if (negotiated) {
+          if (services.length === 1) {
+            void this.router.navigate(['/', link, 'mobile-visit', negotiated.id], { replaceUrl: true });
+          } else {
+            void this.router.navigate(['/', link, 'choose-service'], { queryParams: { ...this.route.snapshot.queryParams, noAutoDate: 1 }, replaceUrl: true });
+          }
+          return;
+        }
 
         if (skipSlots) {
           this.router.navigate(['../confirm-record'], {

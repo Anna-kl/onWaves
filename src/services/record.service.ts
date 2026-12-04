@@ -14,11 +14,13 @@ import { IViewUpdateTime } from "src/app/DTO/views/records/IViewUpdateTime";
 import { ICoupon } from "src/app/DTO/classes/promo/IPoupon";
 import { ISendPromo } from "src/app/DTO/views/promo/ISendPromo";
 import { formatDateTimeForApi } from "src/helpers/dateUtils/dateUtils";
+import { MobileVisitDraft } from '../app/profile-ba/mobile-visit/mobile-visit.models';
 
 @Injectable()
 
 export class RecordService {
   private url = environment.Uri + 'records/';
+  private readonly mobileVisits = environment.Uri + 'mobile-visit-requests/';
 
   public recordsUser$ = new BehaviorSubject<IViewRecordUser[]>([]);
   constructor(private http: HttpClient, private cookies: CookieService) {
@@ -50,6 +52,24 @@ export class RecordService {
 
   getCoupon(id: string){
     return this.http.get<number>(`${this.url}get-coupon/${id}`);
+  }
+
+  mobileVisitQuote(serviceId: string): Observable<IResponse> {
+    return this.http.get<IResponse>(`${this.mobileVisits}quote/${encodeURIComponent(serviceId)}`, { params: { _: String(Date.now()) } });
+  }
+
+  mobileVisitRequests(profileId: string, requestId?: string): Observable<IResponse> {
+    return this.http.get<IResponse>(`${this.mobileVisits}${profileId}${requestId ? '/' + requestId : ''}`, {
+      headers: this.authHeaders(), params: { _: String(Date.now()) },
+    });
+  }
+
+  createMobileVisit(profileId: string, body: MobileVisitDraft & { serviceId: string; quotedAmount: number; duration: number }) {
+    return this.http.post<IResponse>(this.mobileVisits + profileId, body, { headers: this.authHeaders() });
+  }
+
+  changeMobileVisit(profileId: string, id: string, action: 'accept' | 'counter' | 'decline' | 'withdraw', body: object) {
+    return this.http.post<IResponse>(`${this.mobileVisits}${profileId}/${id}/${action}`, body, { headers: this.authHeaders() });
   }
 
   getRecord(id: string){

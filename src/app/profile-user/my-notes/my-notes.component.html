@@ -10,10 +10,11 @@
         Мои записи
       </h3>
     </div>
+    <app-mobile-visit-link [profileId]="id"></app-mobile-visit-link>
     <!-- вкладка 1  Не подтверждено -->
     <div class="accordion_tab" *ngFor="let record of records">
       <!-- Услуга кратко -->
-      <input type="checkbox" [id]="record.id" #visitToggle (change)="visitToggle.checked && checkReview(record)">
+      <input type="checkbox" [id]="record.id" #visitToggle [checked]="requestedRecordId === record.id" (change)="visitToggle.checked && checkReview(record)">
       <label class="accordion_tab-label_white" [for]="record.id" style="gap: 10px 10px;">
         <div class="cont-horiz-between w100 wrap" style="gap: 10px 10px;">
           <!-- Аватар и имя Юзера -->

@@ -221,6 +221,10 @@
               (pointIdsChange)="fixedPointIds = $event; isErrorPoints = false"
               (pointChoiceCount)="fixedPointChoices = $event">
             </app-service-format-select>
+            <label *ngIf="locationType === 1">
+              <input type="checkbox" [(ngModel)]="negotiateMobileVisit" [ngModelOptions]="{standalone: true}">
+              Согласовывать время выезда
+            </label>
             <div class="alert-validation" *ngIf="isErrorFormat" style="color: #d46c54; margin-bottom: 12px;">
               *Выберите формат оказания услуги
             </div>
@@ -262,4 +266,4 @@
             </div>
         </form>
     </div>
-</div> 
+</div>

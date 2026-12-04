@@ -45,6 +45,9 @@ const routes: Routes = [
       // Условия акции с местами: noindex ставит страница, пока у акции не указан организатор.
       { path: ':id/usloviya', component: PromoSeatsTermsComponent, data: { dynamicSeo: true } },
       {path: ':id/choose-service',     component: GroupServiceComponent, data: { noindex: true, title: 'Выбор услуги | OnWaves' }},
+      {path: ':id/mobile-visit/:serviceId',
+        loadComponent: () => import('./mobile-visit/mobile-visit.component').then(m => m.MobileVisitComponent),
+        data: { visitForm: true, noindex: true, title: 'Согласовать выезд | OnWaves' }},
   {path: ':id/choose-date',     component: ChooseDateTimeComponent, data: { noindex: true, title: 'Выбор даты и времени | OnWaves' }},
       {path: ':id/confirm-record',     component: ConfirmRecordComponent, data: { noindex: true, title: 'Подтверждение записи | OnWaves' }},
       {path: ':id/reviews',     component: ReviewsComponent, data: { noindex: true, title: 'Отзывы | OnWaves' }},

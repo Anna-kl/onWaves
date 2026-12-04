@@ -17,4 +17,5 @@ export interface subGroup {
     workLocationType?: WorkLocationType | null;
     /** Точки, где оказывается услуга «на месте». */
     fixedPointIds?: string[] | null;
+    negotiateMobileVisit?: boolean;
   }

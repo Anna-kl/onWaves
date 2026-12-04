@@ -134,7 +134,11 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     return fixed ? this.selectedPointId : null;
   }
 
-  chooseDate(){
+  get negotiatedServices(): subGroup[] {
+    return this.chooseServices.filter(service => service.negotiateMobileVisit);
+  }
+
+  chooseDate(negotiated?: subGroup){
     if (this.businessProfile?.isPromo) {
       return;
     }
@@ -148,6 +152,12 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
         });
         this.location.replaceState(this._route.serializeUrl(returnUrl), '', this.location.getState());
       }
+      const visit = negotiated ?? (this.chooseServices.length === 1 ? this.negotiatedServices[0] : undefined);
+      if (visit?.id) {
+        void this._route.navigate(['../mobile-visit', visit.id], { relativeTo: this._activateRoute });
+        return;
+      }
+      if (this.negotiatedServices.length) return;
       const next = this.chooseServices.every(service => service.isTimeUnlimited) ? '../confirm-record' : '../choose-date';
       this._route.navigate([next], { relativeTo: this._activateRoute, queryParams });
     } else {

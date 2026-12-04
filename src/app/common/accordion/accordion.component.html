@@ -230,7 +230,7 @@
                   class="svc__cta"
                   *ngIf="canBook && !isUpdate"
                   (click)="bookService(svc, $event)">
-            Записаться
+            {{ svc.negotiateMobileVisit ? 'Согласовать выезд' : 'Записаться' }}
           </button>
 
           <p class="svc__about" *ngIf="svc.about">{{ svc.about }}</p>

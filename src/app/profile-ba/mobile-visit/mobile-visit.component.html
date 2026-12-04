@@ -1,0 +1,175 @@
+<main class="visit-page">
+  <a *ngIf="form && slug" [routerLink]="['/', slug]" class="back">‹ К странице мастера</a>
+  <a *ngIf="!form && requestId" [routerLink]="['/mobile-visit-requests']"
+     [queryParams]="{ profileId: actorId }" class="back">‹ К запросам</a>
+
+  <p *ngIf="loading" role="status">Загружаем…</p>
+  <div class="notice error" *ngIf="error" role="alert">
+    {{ error }}
+    <button type="button" class="secondary" *ngIf="!quote && !request && !loading" (click)="load()">Повторить загрузку</button>
+  </div>
+
+  <ng-container *ngIf="form; else requests">
+    <div class="visit-grid" *ngIf="quote as terms">
+      <aside class="card summary">
+        <p>{{ terms.masterName }}<ng-container *ngIf="terms.city"> · {{ terms.city }}</ng-container></p>
+        <h2>{{ terms.serviceName }}</h2>
+        <strong class="price">{{ terms.amount | number:'1.0-2' }} ₽</strong>
+        <p>{{ terms.duration }} мин · {{ zone(terms.offsetMinutes) }}</p>
+      </aside>
+      <section class="card">
+        <h1>Согласовать выезд</h1>
+        <form (ngSubmit)="submit()">
+          <fieldset>
+            <legend>Адрес выезда</legend>
+            <div class="fields">
+              <label>Город <input type="text" name="city" required maxlength="100" [(ngModel)]="draft.location.city" (ngModelChange)="rememberDraft()"></label>
+              <label>Улица <input type="text" name="street" required maxlength="160" [(ngModel)]="draft.location.street" (ngModelChange)="rememberDraft()"></label>
+              <label>Дом <input type="text" name="house" required maxlength="40" [(ngModel)]="draft.location.house" (ngModelChange)="rememberDraft()"></label>
+              <label>Квартира <input type="text" name="apartment" maxlength="40" [(ngModel)]="draft.location.apartment" (ngModelChange)="rememberDraft()"></label>
+            </div>
+            <label>Подъезд или ориентир
+              <textarea name="comment" rows="2" maxlength="300" [(ngModel)]="draft.location.comment" (ngModelChange)="rememberDraft()"></textarea>
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>Когда вам удобно</legend>
+            <p class="hint">Мастер сможет подтвердить любой из этих вариантов. Время указано в зоне мастера ({{ zone(terms.offsetMinutes) }}).</p>
+            <ng-container *ngTemplateOutlet="timeFields; context: { items: draft.times, duration: terms.duration }"></ng-container>
+          </fieldset>
+          <button type="submit" class="primary" [disabled]="saving">{{ saving ? 'Отправляем…' : 'Отправить запрос' }}</button>
+        </form>
+      </section>
+    </div>
+  </ng-container>
+
+  <ng-template #requests>
+    <ng-container *ngIf="!actorId && !loading">
+      <h1>Запросы на выезд</h1>
+      <p>Войдите, чтобы открыть свой запрос.</p>
+      <button type="button" class="primary" (click)="signIn()">Войти</button>
+    </ng-container>
+    <ng-container *ngIf="actorId && !requestId">
+      <h1>Запросы на выезд</h1>
+      <p *ngIf="!list.length && !loading && !error">Здесь появятся запросы на согласование выезда.</p>
+      <a class="card list-item" *ngFor="let item of list" [routerLink]="['/mobile-visit-requests', item.id]"
+         [queryParams]="{ profileId: actorId }">
+        <strong>{{ item.serviceName }}</strong>
+        <span>{{ statuses[item.status] }} · {{ item.amount | number:'1.0-2' }} ₽</span>
+      </a>
+    </ng-container>
+    <div *ngIf="request as item" class="visit-grid">
+      <aside class="card summary">
+        <p>{{ item.masterName }}</p>
+        <h2>{{ item.serviceName }}</h2>
+        <strong class="price">{{ item.amount | number:'1.0-2' }} ₽</strong>
+        <p>{{ item.duration }} мин · {{ zone(item.offsetMinutes) }}</p>
+        <p>Адрес выезда<br>{{ item.location.city }}, {{ item.location.street }}, {{ item.location.house }}
+          <span *ngIf="item.location.apartment">, кв. {{ item.location.apartment }}</span></p>
+        <p *ngIf="item.location.comment">{{ item.location.comment }}</p>
+        <p *ngIf="item.clientName">{{ item.clientName }} <span *ngIf="isMaster && item.clientPhone"> · {{ item.clientPhone }}</span></p>
+      </aside>
+      <section class="card">
+        <h1>{{ status(item.status) }}</h1>
+        <ol class="history">
+          <li *ngFor="let entry of item.events">
+            <strong>{{ actions[entry.action] }}</strong>
+            <span>{{ entry.role === 'master' ? 'Мастер' : entry.role === 'client' ? 'Клиентка' : 'Система' }} · {{ entry.at | date:'d MMM, HH:mm':zone(item.offsetMinutes).slice(3) }}</span>
+          </li>
+        </ol>
+        <ng-container *ngIf="item.status === 'Booked'">
+          <p *ngIf="chosen as option">{{ noteDay(option.date) }} · {{ option.start }}–{{ option.end }} · {{ zone(item.offsetMinutes) }}</p>
+          <a class="primary" *ngIf="isMaster && chosen as option" [routerLink]="['/notes', item.masterId]"
+             [queryParams]="{ date: noteDay(option.date), recordId: item.recordId }">Открыть запись</a>
+          <a class="primary" *ngIf="!isMaster" [routerLink]="['/profile-user', item.clientId]"
+             [queryParams]="{ recordId: item.recordId }" [fragment]="item.recordId">Открыть запись</a>
+        </ng-container>
+        <div *ngIf="item.endReason" class="notice">
+          {{ item.endReason }}
+          <a *ngIf="!isMaster && item.masterLink" [routerLink]="['/', item.masterLink, 'mobile-visit', item.serviceId]">Новый запрос</a>
+        </div>
+        <ng-container *ngIf="item.status === 'AwaitingMaster' || item.status === 'AwaitingClient'">
+          <p class="hint" *ngIf="!allows('accept')">Когда другая сторона ответит, её ответ появится здесь.
+            <button type="button" class="text-button" (click)="load()">Обновить</button>
+          </p>
+          <p class="notice" *ngIf="item.priceReason">Итог {{ item.amount | number:'1.0-2' }} ₽. {{ item.priceReason }}</p>
+          <form *ngIf="!counter" (ngSubmit)="accept()">
+            <fieldset>
+              <legend>{{ item.status === 'AwaitingClient' ? 'Предложение мастера' : 'Варианты клиентки' }}</legend>
+              <label class="option" *ngFor="let option of item.times" [class.unavailable]="option.past || option.busy">
+                <input *ngIf="allows('accept')" type="radio" name="visitChoice" [value]="option.id"
+                       [(ngModel)]="selected" [disabled]="option.past || option.busy || saving">
+                <span><strong>{{ noteDay(option.date) }} · {{ option.start }}–{{ option.end }}</strong>
+                  <small *ngIf="option.readyBy">Готовой к {{ option.readyBy.slice(0, 5) }}</small>
+                  <small *ngIf="option.past">Время прошло</small><small *ngIf="option.busy">Время занято</small>
+                  <small *ngIf="option.neighbors?.length">
+                    Рядом занято: <ng-container *ngFor="let visit of option.neighbors; let last = last">{{ visit.start }}–{{ visit.end }}{{ last ? '' : ', ' }}</ng-container>
+                  </small>
+                </span>
+              </label>
+            </fieldset>
+            <p *ngIf="item.status === 'AwaitingClient' && !isMaster" class="hint">До подтверждения время может занять другая запись.</p>
+            <ng-container *ngIf="isMaster && allows('accept')">
+              <ng-container *ngTemplateOutlet="travelFields"></ng-container>
+            </ng-container>
+            <button class="primary" type="submit" *ngIf="allows('accept')" [disabled]="!selected || saving">
+              {{ saving ? 'Сохраняем…' : (isMaster ? 'Подтвердить выезд' : 'Подтвердить время') }}
+            </button>
+          </form>
+          <form *ngIf="counter as options" (ngSubmit)="counterSubmit()">
+            <fieldset>
+              <legend>Встречное предложение</legend>
+              <p class="hint">Клиентка сможет выбрать любой из этих вариантов. Время остаётся доступным до подтверждения.</p>
+              <ng-container *ngTemplateOutlet="timeFields; context: { items: options, duration: item.duration }"></ng-container>
+            </fieldset>
+            <label>Окончательная цена, ₽ <input name="counterAmount" type="number" step="0.01" min="0" max="1000000" required [(ngModel)]="amount"></label>
+            <label>Причина изменения цены <input type="text" name="priceReason" maxlength="300" [(ngModel)]="priceReason"></label>
+            <ng-container *ngTemplateOutlet="travelFields"></ng-container>
+            <button type="submit" class="primary" [disabled]="saving">Отправить варианты</button>
+            <button type="button" class="secondary" (click)="counter = null">Вернуться к исходному запросу</button>
+          </form>
+          <div class="choices" *ngIf="!counter && !closeAction">
+            <button type="button" class="secondary" *ngIf="allows('counter')" (click)="openCounter()">Предложить своё время</button>
+            <button type="button" class="secondary" *ngIf="allows('decline')" (click)="closeAction = 'decline'">
+              {{ isMaster ? 'Отказать' : 'Ничего не подходит' }}
+            </button>
+            <button type="button" class="secondary" *ngIf="allows('withdraw')" (click)="closeAction = 'withdraw'">
+              {{ isMaster ? 'Отозвать предложение' : 'Отозвать запрос' }}
+            </button>
+          </div>
+          <form *ngIf="closeAction" class="notice" (ngSubmit)="closeRequest()">
+            <p><strong>Закрыть запрос?</strong></p>
+            <label>Причина, если нужна <input type="text" name="closeReason" maxlength="300" [(ngModel)]="closeReason"></label>
+            <button type="submit" class="primary" [disabled]="saving">Закрыть запрос</button>
+            <button type="button" class="secondary" (click)="closeAction = null">Оставить открытым</button>
+          </form>
+        </ng-container>
+      </section>
+    </div>
+  </ng-template>
+</main>
+
+<ng-template #timeFields let-items="items" let-duration="duration">
+  <div class="time-row" *ngFor="let item of items; let i = index; trackBy: trackTime">
+    <div class="row-title"><strong>Вариант {{ i + 1 }}</strong>
+      <button type="button" *ngIf="items.length > 1" class="text-button" (click)="removeTime(items, i)"
+              [attr.aria-label]="'Удалить вариант ' + (i + 1)">Удалить</button></div>
+    <div class="fields time">
+      <label>Дата <input type="date" required [(ngModel)]="item.date" [ngModelOptions]="{standalone: true}" (ngModelChange)="rememberDraft()"></label>
+      <label>Начало <input type="time" required [(ngModel)]="item.start" [ngModelOptions]="{standalone: true}" (ngModelChange)="rememberDraft()"></label>
+      <label>Готовой к <input type="time" [(ngModel)]="item.readyBy" [ngModelOptions]="{standalone: true}" (ngModelChange)="rememberDraft()"></label>
+    </div>
+    <small *ngIf="item.start">Окончание в {{ endTime(item.start, duration) }}</small>
+  </div>
+  <button type="button" *ngIf="items.length < 3" class="secondary" (click)="addTime(items)">Добавить время</button>
+</ng-template>
+
+<ng-template #travelFields>
+  <fieldset>
+    <legend>Запас на дорогу, минуты</legend>
+    <div class="fields">
+      <label>До визита <input type="number" min="0" max="180" [(ngModel)]="before" [ngModelOptions]="{standalone: true}"></label>
+      <label>После визита <input type="number" min="0" max="180" [(ngModel)]="after" [ngModelOptions]="{standalone: true}"></label>
+    </div>
+  </fieldset>
+</ng-template>

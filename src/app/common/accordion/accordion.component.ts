@@ -290,6 +290,10 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
     if (!slug) {
       return;
     }
+    if (svc.negotiateMobileVisit) {
+      void this._route.navigate(['/', slug, 'mobile-visit', svc.id]);
+      return;
+    }
     const step = svc.isTimeUnlimited ? 'confirm-record'
       : svc.paymentForType === PaymentForType.ForHour ? 'choose-service' : 'choose-date';
     this._route.navigate(['/', slug, step], {
@@ -474,6 +478,7 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
               // (устойчиво к регистру ключа: workLocationType / WorkLocationType).
               service.workLocationType = serviceWorkLocationType(_);
               service.fixedPointIds = serviceFixedPointIds(_);
+              service.negotiateMobileVisit = _.negotiateMobileVisit;
               service.images = _.images;
               service.serviceStatus = _.serviceStatus;
               return service;
@@ -524,6 +529,7 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
                       isChecked: !!x.id && preSelected.has(x.id),
                       workLocationType: serviceWorkLocationType(x),
                       fixedPointIds: serviceFixedPointIds(x),
+                      negotiateMobileVisit: x.negotiateMobileVisit,
                       images: x.images,
                     })),
                   })),

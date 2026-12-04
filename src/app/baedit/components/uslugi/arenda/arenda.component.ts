@@ -73,6 +73,7 @@ export class ArendaComponent implements OnInit, OnDestroy {
   /** Формат оказания услуги (radio). */
   locationType: WorkLocationType | null = null;
   fixedPointIds: string[] = [];
+  negotiateMobileVisit = false;
   fixedPointChoices = 0;
   isErrorPoints = false;
 
@@ -210,6 +211,7 @@ export class ArendaComponent implements OnInit, OnDestroy {
       // Характер услуги — для редактирования (устойчиво к регистру ключа).
       this.locationType = serviceWorkLocationType(this.service) ?? null;
       this.fixedPointIds = serviceFixedPointIds(this.service);
+      this.negotiateMobileVisit = !!this.service.negotiateMobileVisit;
     } else {
       this.serviceGroup = this.builder.group({
         name: ['', [Validators.required, Validators.minLength(3)]],
@@ -411,6 +413,7 @@ export class ArendaComponent implements OnInit, OnDestroy {
     // Характер услуги (backend 2026-07-19).
     service.workLocationType = this.locationType;
     service.fixedPointIds = this.locationType === WorkLocationType.Fixed ? this.fixedPointIds : [];
+    service.negotiateMobileVisit = this.locationType === WorkLocationType.Mobile && this.negotiateMobileVisit;
 
     // ══════════════════════════════════════════════════════════════
     // КРИТИЧНО: Передаем requestId для идемпотентности
