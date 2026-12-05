@@ -38,7 +38,7 @@
             <div class="calendar-dayoff-label__subtitle">На выбранную дату запись недоступна</div>
           </div>
         </div>
-        <app-mobile-visit-link *ngIf="isMyNote()" [profileId]="id"></app-mobile-visit-link>
+        <app-mobile-visit-link *ngIf="isMyNote() && legacyJournal" [profileId]="id"></app-mobile-visit-link>
         <app-weekly-notes *ngIf="isMyNote() && id && !legacyJournal" class="w100"
                           [profileId]="id" [selected]="weekDate" [mode]="mode" [revision]="calendarStamp" [initialPoint]="weekPoint"
                           (activeDay)="syncActiveDay($event)" (pointSelected)="weekPoint = $event"

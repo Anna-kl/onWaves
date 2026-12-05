@@ -1,3 +1,25 @@
+<ng-container *ngIf="calendarRequests$ | async as requests">
+  <div class="requests-overview" [class.requests-overview--attention]="requests.needsReply">
+    <div class="requests-overview__text">
+      <strong>Заявки на согласование</strong>
+      <span *ngIf="requests.loading" role="status">Загружаем заявки…</span>
+      <span *ngIf="!requests.loading && !requests.error" role="status">
+        <ng-container *ngIf="requests.needsReply; else noReply">
+          <b class="request-count">{{ requests.needsReply }}</b>
+          {{ requests.needsReply === 1 ? 'ждёт вашего ответа' : 'ждут вашего ответа' }}
+        </ng-container>
+        <ng-template #noReply>
+          {{ requests.total ? 'Клиенты выбирают время' : 'Открытых заявок нет' }}
+        </ng-template>
+      </span>
+      <span *ngIf="requests.error" role="status">
+        Не удалось обновить заявки.
+        <button type="button" class="requests-retry" (click)="reloadRequests.next()">Повторить</button>
+      </span>
+    </div>
+    <a [routerLink]="['/mobile-visit-requests']" [queryParams]="{ profileId: profileId }">Все заявки <span aria-hidden="true">›</span></a>
+  </div>
+
 <section class="week-layout" aria-label="Расписание мастера" *ngIf="week$ | async as state">
   <aside class="week-sidebar">
     <div class="week-navigation">
@@ -22,16 +44,23 @@
         <ng-container *ngFor="let row of monthRows">
           <button *ngIf="mode === 'week'; else monthDays" type="button" class="date-grid month-row"
                   [class.selected]="row[0] === anchor" [attr.aria-pressed]="row[0] === anchor"
-                  [attr.aria-label]="'Неделя ' + rangeLabel(row[0])" (click)="selectWeek(row[0])">
-            <span *ngFor="let date of row" [class.outside-month]="date.slice(0, 7) !== month"
-                  [class.today]="date === today">{{ +date.slice(-2) }}</span>
+                  [attr.aria-label]="'Неделя ' + rangeLabel(row[0]) + ', ' + requestsLabel(weekRequestCount(row, requests))"
+                  (click)="selectWeek(row[0])">
+            <span *ngFor="let date of row" class="month-date" [class.outside-month]="date.slice(0, 7) !== month"
+                  [class.today]="date === today" [class.has-requests]="requests.byDate.has(date)">{{ +date.slice(-2) }}
+              <ng-container *ngTemplateOutlet="dateBadge; context: { count: requests.byDate.get(date)?.length }"></ng-container>
+            </span>
           </button>
           <ng-template #monthDays>
             <div class="date-grid month-days">
               <button type="button" *ngFor="let date of row" class="date-chip" [class.today]="date === today"
                       [class.outside-month]="date.slice(0, 7) !== month"
                       [class.selected]="state.week && date === selectedDay(state.week).date"
-                      [attr.aria-label]="dayLabel(date)" (click)="chooseDate(date)">{{ +date.slice(-2) }}</button>
+                      [class.has-requests]="requests.byDate.has(date)"
+                      [attr.aria-label]="dateWithRequests(date, requests.byDate.get(date)?.length)"
+                      (click)="chooseDate(date)">{{ +date.slice(-2) }}
+                <ng-container *ngTemplateOutlet="dateBadge; context: { count: requests.byDate.get(date)?.length }"></ng-container>
+              </button>
             </div>
           </ng-template>
         </ng-container>
@@ -45,9 +74,11 @@
             <button type="button" *ngFor="let day of week.days" class="date-chip"
                     [class.today]="day.date === week.today" [class.selected]="day.date === selectedDay(week).date"
                     [class.has-window]="day.free.length > 0" [class.day-off]="!day.work"
+                    [class.has-requests]="requests.byDate.has(day.date)"
                     [attr.aria-current]="day.date === week.today ? 'date' : null"
-                    [attr.aria-label]="'Открыть день: ' + dayLabel(day.date)"
+                    [attr.aria-label]="'Открыть день: ' + dateWithRequests(day.date, requests.byDate.get(day.date)?.length)"
                     (click)="chooseDate(day.date)">{{ +day.date.slice(-2) }}
+              <ng-container *ngTemplateOutlet="dateBadge; context: { count: requests.byDate.get(day.date)?.length }"></ng-container>
               <span class="date-chip__availability" *ngIf="day.work && day.date >= week.today" aria-hidden="true">
                 <span [style.width.%]="availability(day)"></span>
               </span>
@@ -103,7 +134,8 @@
       </button>
       <p *ngIf="twoHours && !nearest(week)" class="week-notice">На этой неделе нет окон от 2 ч.</p>
       <ng-container *ngFor="let day of week.days">
-        <article class="day-card" *ngIf="showPast || day.date >= week.today" [class.is-today]="day.date === week.today">
+        <article class="day-card" *ngIf="showPast || day.date >= week.today || requests.byDate.has(day.date)"
+                 [class.is-today]="day.date === week.today">
           <div class="day-card__heading">
             <button type="button" class="day-link" (click)="chooseDate(day.date)">{{ dayLabel(day.date) }}</button>
             <span class="today-badge" *ngIf="day.date === week.today">Сегодня</span>
@@ -113,6 +145,7 @@
             </button>
             <ng-template #emptyCaption><span class="day-caption">{{ caption(day) }}</span></ng-template>
           </div>
+          <ng-container *ngTemplateOutlet="dayRequests; context: { items: requests.byDate.get(day.date) }"></ng-container>
           <ng-container *ngIf="day.work || day.visits.length">
             <div class="timeline" aria-hidden="true">
               <span *ngIf="day.work as work" class="timeline-work"
@@ -166,6 +199,7 @@
             <h2>{{ dayLabel(day.date) }}<ng-container *ngIf="day.date === week.today"> · сегодня</ng-container></h2>
             <span>{{ caption(day) }} · свободных окон: {{ day.free.length }}</span>
           </div>
+          <ng-container *ngTemplateOutlet="dayRequests; context: { items: requests.byDate.get(day.date) }"></ng-container>
           <p *ngIf="!day.work" class="day-note day-note--off">Выходной</p>
           <div class="daily-journal">
             <ng-container *ngFor="let row of dayRows(day); trackBy: trackDayRow">
@@ -200,3 +234,27 @@
     </ng-container>
   </div>
 </section>
+</ng-container>
+
+<ng-template #dateBadge let-count="count">
+  <span *ngIf="count" class="date-request-count" aria-hidden="true">{{ count > 9 ? '9+' : count }}</span>
+</ng-template>
+
+<ng-template #dayRequests let-items="items">
+  <section *ngIf="items?.length" class="calendar-requests" aria-label="Заявки, отправленные в этот день">
+    <h3>{{ requestsLabel(items.length) }}</h3>
+    <a class="calendar-request" *ngFor="let item of items; trackBy: trackRequest"
+       [routerLink]="['/mobile-visit-requests', item.id]" [queryParams]="{ profileId: profileId }">
+      <span class="calendar-request__body">
+        <strong>{{ item.serviceName }}</strong>
+        <small>Отправлена в {{ item.time }}</small>
+      </span>
+      <span class="calendar-request__action">
+        <span class="request-status" [class.request-status--reply]="item.needsReply">
+          {{ item.needsReply ? 'Нужен ваш ответ' : 'Клиент выбирает время' }}
+        </span>
+        <span class="request-arrow" aria-hidden="true">›</span>
+      </span>
+    </a>
+  </section>
+</ng-template>

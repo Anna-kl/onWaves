@@ -1,9 +1,11 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
-import { BehaviorSubject, catchError, filter, map, of, startWith, switchMap, tap } from 'rxjs';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { Component, EventEmitter, Input, OnChanges, Output, PLATFORM_ID, SimpleChanges, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { BehaviorSubject, Subject, catchError, distinctUntilChanged, filter, map, merge, of, scan, startWith, switchMap, tap, timer } from 'rxjs';
 import { formatScheduleDate, mondayOf, shiftIsoDate, weekSpan } from '../../../DTO/views/schedule/IViewScheduleWeek';
 import { RecordStatus } from '../../../DTO/enums/recordStatus';
 import { ScheduleService } from '../../../../services/schedule.service';
+import { RecordService } from '../../../../services/record.service';
 import { getNameCurrency } from '../../../../helpers/common/price.helpers';
 import { resolveAvatarUrl } from '../../../../helpers/common/avatar1';
 import { BookingJournalWeek, JournalDay, JournalPeriod, JournalVisit } from '../booking-journal-week';
@@ -23,6 +25,25 @@ interface WeekState {
   error?: boolean;
 }
 
+interface CalendarRequest {
+  id: string;
+  serviceName: string;
+  needsReply: boolean;
+  date: string;
+  time: string;
+}
+
+interface CalendarRequestsState {
+  byDate: ReadonlyMap<string, CalendarRequest[]>;
+  total: number;
+  needsReply: number;
+  loading: boolean;
+  error: boolean;
+}
+
+const emptyRequests: CalendarRequestsState = { byDate: new Map(), total: 0, needsReply: 0, loading: true, error: false };
+const requestPlural = new Intl.PluralRules('ru');
+
 const minutes = (clock: string): number => {
   const [hours, mins] = clock.split(':').map(Number);
   return hours * 60 + mins;
@@ -34,7 +55,8 @@ const localLabel = (date: string, options: Intl.DateTimeFormatOptions): string =
 @Component({
   selector: 'app-weekly-notes',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
+  providers: [RecordService],
   templateUrl: './weekly-notes.component.html',
   styleUrls: ['./weekly-notes.component.scss'],
 })
@@ -52,6 +74,10 @@ export class WeeklyNotesComponent implements OnChanges {
   @Output() addSelected = new EventEmitter<{ date: string; dayId?: string; start?: string; pointId: string | null }>();
 
   private readonly request$ = new BehaviorSubject<WeekRequest>({ profileId: '' });
+  private readonly profile$ = new BehaviorSubject('');
+  private readonly api = inject(RecordService);
+  private readonly platform = inject(PLATFORM_ID);
+  readonly reloadRequests = new Subject<void>();
   private readonly dateLabels = new Map<string, string>();
   readonly weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   readonly statusLabels: Record<number, string> = {
@@ -93,10 +119,37 @@ export class WeeklyNotesComponent implements OnChanges {
     )),
   );
 
+  readonly calendarRequests$ = this.profile$.pipe(
+    distinctUntilChanged(),
+    switchMap(profile => {
+      if (!profile || !isPlatformBrowser(this.platform)) return of(emptyRequests);
+      return merge(timer(0, 20000), this.reloadRequests).pipe(
+        switchMap(() => this.api.mobileVisitCalendar(profile).pipe(
+          map(response => response.code === 200 && Array.isArray(response.data) ? response.data as CalendarRequest[] : null),
+          catchError(() => of(null)),
+        )),
+        scan((previous: CalendarRequestsState, items): CalendarRequestsState => {
+          if (!items) return { ...previous, loading: false, error: true };
+          const byDate = new Map<string, CalendarRequest[]>();
+          let needsReply = 0;
+          for (const item of items) {
+            const day = byDate.get(item.date) ?? [];
+            day.push(item);
+            byDate.set(item.date, day);
+            if (item.needsReply) needsReply++;
+          }
+          return { byDate, total: items.length, needsReply, loading: false, error: false };
+        }, emptyRequests),
+        startWith(emptyRequests),
+      );
+    }),
+  );
+
   constructor(private readonly schedules: ScheduleService) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['profileId']) {
+      this.profile$.next(this.profileId);
       this.points = [];
       this.pointId = this.initialPoint ?? null;
       this.today = '';
@@ -180,6 +233,21 @@ export class WeeklyNotesComponent implements OnChanges {
     this.monthOpen = false;
     this.daySelected.emit(date);
   }
+
+  requestsLabel(count: number): string {
+    const form = requestPlural.select(count);
+    return count + ' ' + (form === 'one' ? 'заявка' : form === 'few' ? 'заявки' : 'заявок');
+  }
+
+  dateWithRequests(date: string, count = 0): string {
+    return this.dayLabel(date) + (count ? ', ' + this.requestsLabel(count) : '');
+  }
+
+  weekRequestCount(dates: string[], requests: CalendarRequestsState): number {
+    return dates.reduce((count, date) => count + (requests.byDate.get(date)?.length ?? 0), 0);
+  }
+
+  trackRequest(_index: number, item: CalendarRequest): string { return item.id; }
 
   dayRows(day: JournalDay): DayRow[] {
     const rows: DayRow[] = [
