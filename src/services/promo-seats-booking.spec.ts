@@ -26,6 +26,18 @@ describe('Проверка акции перед записью', () => {
     service(throwError(() => new HttpErrorResponse({ status: 500 })))
       .quote('master', ['service']).subscribe(value => expect(value).toBeNull());
   });
+  it('передаёт в серверный расчёт дату, время и точку выбранного окна', () => {
+    const quote = { status: 'login_required', promoDiscount: 1000, payableAmount: 1500 };
+    const post = jasmine.createSpy('post').and.returnValue(of(quote));
+    const api = new PromoSeatsService({ post } as unknown as HttpClient,
+      { check: () => false } as unknown as CookieService, {} as HttpBackend);
+
+    api.quoteForBooking('master', ['service'], null, 'day', null, { start: '13:00:00', pointId: 'point' })
+      .subscribe(value => expect(value).toEqual(jasmine.objectContaining(quote)));
+    expect(post.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({
+      daysOfScheduleId: 'day', start: '13:00:00', pointId: 'point',
+    }));
+  });
   it('передаёт успешный DTO с отсутствующей акцией без блокировки обычной записи', () => {
     const quote = { status: 'unavailable', reason: 'master_not_participating', payableAmount: 2200 };
     service(of(quote)).quoteForBooking('master', ['service']).subscribe(value => expect(value).toBe(quote as any));

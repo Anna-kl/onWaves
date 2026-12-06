@@ -97,8 +97,9 @@ export class PromoSeatsService {
   }
 
   /** В записи недоступность проверки нельзя превращать в подтверждённую цену без акции. */
-  quoteForBooking(masterId: string, serviceIds: string[], clientId?: string | null, daysOfScheduleId?: string | null, campaignCode?: string | null): Observable<PromoSeatQuote | null> {
-    return this.quoteDetailed(masterId, serviceIds, clientId, daysOfScheduleId, campaignCode).pipe(
+  quoteForBooking(masterId: string, serviceIds: string[], clientId?: string | null, daysOfScheduleId?: string | null,
+    campaignCode?: string | null, slot?: { start?: string; pointId?: string | null }): Observable<PromoSeatQuote | null> {
+    return this.quoteDetailed(masterId, serviceIds, clientId, daysOfScheduleId, campaignCode, slot).pipe(
       switchMap(result => result.kind === 'ready' && result.value
         ? of(result.value)
         : throwError(() => new Error('Не удалось проверить скидку на запись'))),
@@ -106,7 +107,8 @@ export class PromoSeatsService {
   }
 
   /** POST quote всегда возвращает DTO, в том числе при отсутствии акции. */
-  quoteDetailed(masterId: string, serviceIds: string[], clientId?: string | null, daysOfScheduleId?: string | null, campaignCode?: string | null): Observable<PromoQuoteLoad> {
+  quoteDetailed(masterId: string, serviceIds: string[], clientId?: string | null, daysOfScheduleId?: string | null,
+    campaignCode?: string | null, slot?: { start?: string; pointId?: string | null }): Observable<PromoQuoteLoad> {
     return this.http
       .post<PromoSeatQuote | null>(`${this.url}quote`, {
         masterId,
@@ -114,6 +116,8 @@ export class PromoSeatsService {
         clientId: clientId ?? null,
         daysOfScheduleId: daysOfScheduleId ?? null,
         campaignCode: campaignCode ?? undefined,
+        start: slot?.start,
+        pointId: slot?.pointId ?? undefined,
       }, { headers: this.authHeaders() })
       .pipe(
         map(quote => quote

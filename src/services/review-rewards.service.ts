@@ -8,6 +8,9 @@ export interface ReviewRewardsSelection {
   clientId: string;
   serviceIds: string[];
   daysOfScheduleId?: string | null;
+  start?: string;
+  pointId?: string | null;
+  promoCampaignCode?: string | null;
   rewardCouponIds: string[];
   useWelcomeCoupon: boolean;
   usePromoSeat: boolean;

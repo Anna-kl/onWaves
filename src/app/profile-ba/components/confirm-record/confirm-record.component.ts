@@ -69,7 +69,8 @@ import { clearVisitSource, readVisitSource } from '../../helpers/visit-source';
 import {
   BOOKING_TIMEZONE,
   fromCalendarDateTime,
-  toCalendarDate
+  toCalendarDate,
+  toClockTime
 } from '../../helpers/booking-date';
 import { bookingSelectionKey } from '../../helpers/booking-storage';
 import { bookingHours, bookingServiceIds, loadBookingServices } from '../../helpers/booking-service-selection';
@@ -494,6 +495,11 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     this.rewardQuoteLoading = true;
     this.rewardQuoteSub = this._reviewRewards.quote(masterId, {
       clientId, serviceIds, daysOfScheduleId: this.dayId, rewardCouponIds: this.selectedRewardIds,
+      ...(this.promoQuote?.bookingWindowScoped ? {
+        start: this.dayChoose ? toClockTime(this.dayChoose) + ':00' : undefined,
+        pointId: this.bookingPoint?.id,
+        promoCampaignCode: this.promoQuote.campaignCode,
+      } : {}),
       usePromoSeat: !this.prizeAwardId && this.promoApplies,
       useWelcomeCoupon: !this.prizeAwardId && this.welcomeApplies,
       prizeAwardId: this.prizeAwardId,
@@ -544,7 +550,11 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     const clientId = this._welcome.isLoggedIn ? (this.profile?.id ?? null) : null;
     const dayId = this.dayId;
     const explicitAward = this.activatedRoute.snapshot.queryParamMap.get('award');
-    const key = `${masterId}|${ids.join(',')}|${this._welcome.isLoggedIn}|${clientId ?? ''}|${dayId ?? ''}|${explicitAward ?? ''}|${this.selectedPromoCampaign ?? ''}`;
+    const slot = {
+      start: this.dayChoose ? `${toClockTime(this.dayChoose)}:00` : undefined,
+      pointId: this.activatedRoute.snapshot.queryParamMap.get('point') ?? this.bookingPoint?.id,
+    };
+    const key = JSON.stringify([masterId, ids, this._welcome.isLoggedIn, clientId, dayId, explicitAward, this.selectedPromoCampaign, slot]);
     if (key === this.quoteKey) return;
     this.quoteKey = key;
     this.changedPrice = null;
@@ -568,7 +578,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       : explicitAward ? of(explicitAward) : this._giveaways.findBookingPrize(masterId, ids, clientId);
     this.quoteSub = awardId$.pipe(
       switchMap((awardId): Observable<unknown> => {
-        if (!awardId) return this.loadOrdinaryQuote(masterId, ids, clientId, dayId);
+        if (!awardId) return this.loadOrdinaryQuote(masterId, ids, clientId, dayId, slot);
         this.prizeAwardId = awardId;
         const draft = readPrizeDraft();
         this.prizeRecordId = draft?.awardId === awardId ? (draft.recordId ?? null) : null;
@@ -582,13 +592,14 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     ).subscribe({ complete: () => this.refreshRewardsQuote() });
   }
 
-  private loadOrdinaryQuote(masterId: string, ids: string[], clientId: string | null, dayId: string | null | undefined): Observable<unknown> {
+  private loadOrdinaryQuote(masterId: string, ids: string[], clientId: string | null, dayId: string | null | undefined,
+    slot: { start?: string; pointId?: string | null }): Observable<unknown> {
     const ultrasoundSelected = this.ultrasoundSelected;
     const campaign = this.selectedPromoCampaign;
     return forkJoin({
       welcome: campaign ? of(null) : this._welcome.quote(masterId, ids, clientId),
       promo: this.ordinaryProfilePromo || this.activatedRoute.snapshot.queryParamMap.get('offerServices')
-        ? of(null) : this._promoSeats.quoteForBooking(masterId, ids, clientId, dayId, campaign),
+        ? of(null) : this._promoSeats.quoteForBooking(masterId, ids, clientId, dayId, campaign, slot),
     }).pipe(tap(({ welcome, promo: response }) => {
       let promo = response;
       if (this.ordinaryUltrasound && response?.exclusive) promo = null;
@@ -758,9 +769,10 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
         this.dayId = result;
         this.refreshWelcomeQuote();
       }));
-      this.unsubscribe$ = this._profileData.sendDate.subscribe(result =>
-          this.dayChoose = result
-      );
+      this.sessionSubscriptions.add(this._profileData.sendDate.subscribe(result => {
+        this.dayChoose = result;
+        this.refreshWelcomeQuote();
+      }));
       this.unsubscribe$ = this._profileData.sendChooseServices.subscribe(result =>
       {
         this.setChooseServices(result);
@@ -770,7 +782,10 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
           this.refreshWelcomeQuote();
       });
       // Форматы работы мастера — для списка городов выезда в форме адреса клиента.
-      this._profileData.sendWorkLocation.subscribe(wl => this.masterWorkLocations = wl ?? []);
+      this.sessionSubscriptions.add(this._profileData.sendWorkLocation.subscribe(wl => {
+        this.masterWorkLocations = wl ?? [];
+        this.refreshWelcomeQuote();
+      }));
       this.sessionSubscriptions.add(this.store$.pipe(select(selectProfileMainClient)).subscribe(firstResult => {
         this.profile = firstResult;
         this.refreshWelcomeQuote();
@@ -1126,7 +1141,8 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       expectedPrizeVersion: this.prizeAwardId ? this.prizeVersion : undefined,
       expectedPrizeQuoteVersion: this.prizeAwardId ? this.prizeQuote?.quoteVersion : undefined,
       expectedPayableAmount: this.prizeAwardId ? this.prizeQuote?.payableAmount
-        : this.promoApplies && (this.promoQuote?.exclusive || this.promoQuote?.requireVerifiedPhone) ? this.promoTotal?.pay : undefined,
+        : this.promoApplies && (this.promoQuote?.exclusive || this.promoQuote?.requireVerifiedPhone
+          || this.promoQuote?.bookingWindowScoped) ? this.promoTotal?.pay : undefined,
       confirmedPayableAmount: !price.unpriced && !price.isFrom && this.chooseServices.every(service => {
         const servicePrice = service.price;
         return !isHourly(service) && servicePrice?.price != null && !servicePrice.isRange &&

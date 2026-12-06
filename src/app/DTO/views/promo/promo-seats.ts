@@ -82,6 +82,7 @@ export interface PromoSeatTerms {
 export type PromoSeatQuoteStatus = 'available' | 'login_required' | 'unavailable' | 'none';
 
 export interface PromoSeatQuote {
+  bookingWindowScoped?: boolean;
   exclusive?: boolean;
   excludeWelcomeCoupon?: boolean;
   requireVerifiedPhone?: boolean;

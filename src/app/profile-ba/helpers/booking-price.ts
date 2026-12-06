@@ -145,7 +145,7 @@ export function bookingPrice(
           : promoReasonText(promo.reason))
       : couponQuote?.reason && couponQuote.couponStatus !== 'login_required' && coupon <= 0
       && couponQuote.couponStatus !== 'none' ? welcomeReasonText(couponQuote.reason) : null,
-    termsPath: hasPromo && slug && !promo?.exclusive ? promoTermsPath(slug) : coupon > 0 && !couponQuote?.policyId ? '/static/kupon' : null,
+    termsPath: hasPromo && slug && !promo?.exclusive && !promo?.bookingWindowScoped ? promoTermsPath(slug) : coupon > 0 && !couponQuote?.policyId ? '/static/kupon' : null,
     // Quote не содержит процент: не подменяем условия акции фиксированными 20/50 %.
     promoLabel: hasPromo ? (masterCoupon ? 'Купон мастера' : 'Скидка по акции') : null,
     couponLabel: fixed && coupon > 0 ? `Купон OnWaves ${formatRub(hasPromo ? promo!.couponDiscount : coupon)}` : null,
