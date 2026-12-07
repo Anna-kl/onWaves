@@ -350,7 +350,7 @@ export class BookingContactModalComponent implements OnInit {
       this.errorMessage = result.message || 'Цена изменилась. Проверьте сумму и подтвердите запись.';
       return true;
     }
-    if (result.data?.reason === 'slot_unavailable' || result.data?.reason === 'price_unavailable') {
+    if (['slot_unavailable', 'price_unavailable', 'booking_notice_required'].includes(result.data?.reason)) {
       this.slotUnavailable = true;
       this.errorMessage = result.message || 'Это время уже занято. Выберите другое.';
       return true;

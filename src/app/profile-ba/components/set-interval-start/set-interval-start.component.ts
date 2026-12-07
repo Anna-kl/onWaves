@@ -6,7 +6,7 @@ import {FreeSlotsReason, IFreeSlotsResponse} from '../../../DTO/views/schedule/I
 import {setTime, toHoursMinutesString} from '../../../../helpers/dateUtils/dateUtils';
 import {IChooseDayOfCalendar} from '../../../DTO/views/calendar/IChooseDayOfCalendar';
 import {ScheduleService} from '../../../../services/schedule.service';
-import {isPastBookingSlot, toCalendarDate} from '../../helpers/booking-date';
+import {bookingNoticeLabel, isOutsideBookingNotice, toCalendarDate} from '../../helpers/booking-date';
 
 /**
  * Состояние блока слотов. Ровно одно значение за раз — поэтому «список слотов» и
@@ -33,6 +33,7 @@ export class SetIntervalStartComponent implements OnChanges, OnDestroy {
     not_working_day: 'В этот день мастер не работает',
     day_passed: 'Этот день уже прошёл — выберите другую дату',
     too_late_today: 'На сегодня запись закрыта — выберите другой день',
+    booking_notice_required: 'Запись на это время уже закрыта — выберите другой день',
     fully_booked: 'Все окна на этот день заняты',
     service_too_long: 'Для этой услуги нужно больше свободного времени — выберите другой день',
   };
@@ -45,6 +46,7 @@ export class SetIntervalStartComponent implements OnChanges, OnDestroy {
   groups: SlotGroup[] = [];
   readonly skeleton = Array.from({length: 8});
   emptyReason: FreeSlotsReason | string | null = null;
+  private minLeadTimeMinutes?: number;
 
   @Input() id: string | null = null;
   @Input() duration = 0;
@@ -95,6 +97,10 @@ export class SetIntervalStartComponent implements OnChanges, OnDestroy {
   /** Текст пустого состояния. Показывается только при успешном ответе с пустым списком. */
   get emptyMessage(): string {
     const reason = this.emptyReason ?? '';
+    if (this.mode === 'client' && (reason === 'too_late_today' || reason === 'booking_notice_required')
+      && this.minLeadTimeMinutes != null && this.minLeadTimeMinutes > 0) {
+      return `Запись доступна минимум за ${bookingNoticeLabel(this.minLeadTimeMinutes)}. Выберите другое время или день.`;
+    }
     if (this.voice === 'master') {
       const master: Record<string, string> = {
         not_working_day: 'В этот день нет рабочего графика',
@@ -220,15 +226,10 @@ export class SetIntervalStartComponent implements OnChanges, OnDestroy {
       isChoose: false
     }));
 
-    // Временный предохранитель: на бэке сейчас сломан расчёт «сейчас» в SlotCalculator
-    // (docs/backend/booking-free-slots-consistency.md §8.4) — лид-тайм и day_passed не
-    // применяются, уже прошедшие слоты сегодняшнего дня приходят как свободные. Отсекаем
-    // их сами для клиентской записи, по бизнес-таймзоне (не по таймзоне хоста — иначе
-    // получим тот же рассинхром SSR/CSR, который уже был). Мастера не трогаем — ему нужно
-    // ставить записи впритык и задним числом. Снять после починки бэка.
+    this.minLeadTimeMinutes = response.minLeadTimeMinutes;
     const day = toCalendarDate(this.dateRecord);
     this.setSlots(this.mode === 'client'
-      ? rawSlots.filter(item => !isPastBookingSlot(day, item.start))
+      ? rawSlots.filter(item => !isOutsideBookingNotice(day, item.start, response.earliestStartUtc, response.utcOffsetMinutes))
       : rawSlots);
 
     // Запись создаётся по `daysOfScheduleId` — без него выбранное время нельзя отправить.
@@ -241,9 +242,7 @@ export class SetIntervalStartComponent implements OnChanges, OnDestroy {
     }
 
     if (this.slots.length === 0) {
-      // Бэк прислал слоты, но все они уже прошли — свой же предохранитель их вырезал.
-      // Показываем тот же текст, что бэк дал бы сам при рабочем лид-тайме.
-      const reason = rawSlots.length > 0 ? 'too_late_today' : response.reason;
+      const reason = rawSlots.length > 0 ? 'booking_notice_required' : response.reason;
       // Контракт FreeSlotsReason: invalid_duration пользователю не показываем.
       if (reason === 'invalid_duration') {
         this.status = 'idle';

@@ -42,6 +42,15 @@ describe('Слоты при смене точки и даты', () => {
     expect(changed).toHaveBeenCalledTimes(1); expect(component.status).toBe('loading');
   });
 
+  it('отсекает 07:59 следующего дня и оставляет 08:00 на границе серверного срока', () => {
+    api.getFreeSlotDetailed.and.returnValue(of({
+      slots: [{ start: '07:59' }, { start: '08:00' }], reason: null,
+      minLeadTimeMinutes: 720, utcOffsetMinutes: 180, earliestStartUtc: '2030-10-30T05:00:00Z',
+    }));
+    component.ngOnChanges();
+    expect(component.slots.map(slot => slot.start)).toEqual(['08:00']);
+  });
+
   it('мастер получает окна нужной точки без отсечения лид-тайма', () => {
     api.getFreeSlotForDay.and.returnValue(of([{ start: '10:00' }])); component.mode = 'master'; component.ngOnChanges();
     expect(api.getFreeSlotForDay).toHaveBeenCalledWith('master', 60, '2030-10-30', 'day-a', 'point-a');

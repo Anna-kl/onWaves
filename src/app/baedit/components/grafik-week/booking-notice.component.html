@@ -1,0 +1,33 @@
+<section class="booking-notice" aria-labelledby="booking-notice-title">
+  <h3 id="booking-notice-title">Запись не позднее чем за</h3>
+  <p class="booking-notice__hint">Общий срок онлайн-записи для всех ваших точек.</p>
+  <p *ngIf="loading" role="status">Загружаю настройку…</p>
+  <form *ngIf="settings as current" (ngSubmit)="save()">
+    <p class="booking-notice__hint">
+      Сейчас действует {{ label(current.effectiveMinLeadTimeMinutes) }}<ng-container
+        *ngIf="current.minBookingNoticeMinutes === null"> — настройка сайта</ng-container>.
+      По умолчанию {{ label(current.defaultMinLeadTimeMinutes) }}.
+    </p>
+    <div class="booking-notice__fields">
+      <div class="booking-notice__field">
+        <label for="booking-notice-hours">Часы</label>
+        <input id="booking-notice-hours" type="number" inputmode="numeric" name="hours" min="0" step="1" [(ngModel)]="hours"
+               [disabled]="saving" (ngModelChange)="clearFeedback()" />
+      </div>
+      <div class="booking-notice__field">
+        <label for="booking-notice-minutes">Минуты</label>
+        <input id="booking-notice-minutes" type="number" inputmode="numeric" name="minutes" min="0" max="59" step="1"
+               [(ngModel)]="minutes" [disabled]="saving" (ngModelChange)="clearFeedback()" />
+      </div>
+    </div>
+    <div class="booking-notice__actions">
+      <button type="submit" [disabled]="saving">{{ saving ? 'Сохраняю…' : 'Сохранить срок' }}</button>
+      <button type="button" class="booking-notice__reset" (click)="reset()"
+              [disabled]="saving || current.minBookingNoticeMinutes === null">Вернуть настройку сайта</button>
+    </div>
+  </form>
+  <p *ngIf="feedback" role="status">{{ feedback }}</p>
+  <p class="booking-notice__error" *ngIf="error" role="alert">{{ error }}</p>
+  <button *ngIf="!settings && !loading && error" type="button" class="booking-notice__reset"
+          (click)="load()">Повторить загрузку</button>
+</section>

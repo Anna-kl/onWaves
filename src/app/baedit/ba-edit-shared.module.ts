@@ -35,6 +35,7 @@ import { ChangeModalGroupComponent } from './components/uslugi/change-modal-grou
 import { GrafikComponent } from './components/grafik/grafik.component';
 import { GrafikGateComponent } from './components/grafik-week/grafik-gate.component';
 import { GrafikWeekComponent } from './components/grafik-week/grafik-week.component';
+import { BookingNoticeComponent } from './components/grafik-week/booking-notice.component';
 import { GrafikDayComponent } from './components/grafik-week/grafik-day.component';
 import { GrafikTemplateComponent } from './components/grafik-week/grafik-template.component';
 import { GrafikPointSwitchComponent } from './components/grafik-week/grafik-point-switch.component';
@@ -87,6 +88,7 @@ import { ProfileBAInfoComponent } from './profilebisacc/profile-bainfo/profile-b
     GrafikComponent,
     GrafikGateComponent,
     GrafikWeekComponent,
+    BookingNoticeComponent,
     GrafikDayComponent,
     GrafikTemplateComponent,
     GrafikPointSwitchComponent,

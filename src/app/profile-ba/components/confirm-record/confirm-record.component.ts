@@ -1421,7 +1421,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
       this.promoRefusal = result.message || 'Цена изменилась. Проверьте сумму и подтвердите запись.';
       return true;
     }
-    if (result.data?.reason === 'slot_unavailable') {
+    if (result.data?.reason === 'slot_unavailable' || result.data?.reason === 'booking_notice_required') {
       this.bookingSlotUnavailable = true;
       this.promoRefusal = result.message || 'Выберите другое время записи.';
       return true;

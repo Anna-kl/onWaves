@@ -100,6 +100,7 @@
         </div>
         <p class="rhythm__error" role="alert" *ngIf="rhythmError">{{ rhythmError }}</p>
       </section>
+      <app-booking-notice *ngIf="rhythmOpen" [profileId]="profileId"></app-booking-notice>
     </details>
 
     <div class="close-sheet" *ngIf="sheet as draft">

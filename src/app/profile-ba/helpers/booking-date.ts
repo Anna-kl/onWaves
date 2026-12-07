@@ -59,3 +59,20 @@ export function fromCalendarDateTime(date: string, time: string): Date | null {
     ? result
     : null;
 }
+
+
+export function isOutsideBookingNotice(day: string, time: string, earliestStartUtc?: string, offsetMinutes?: number): boolean {
+  const earliest = Date.parse(earliestStartUtc ?? '');
+  if (!Number.isFinite(earliest) || offsetMinutes == null || !Number.isFinite(offsetMinutes)) {
+    return isPastBookingSlot(day, time);
+  }
+  const start = Date.parse(`${day}T${time}:00Z`) - offsetMinutes * 60_000;
+  return !Number.isFinite(start) || start < earliest;
+}
+
+export function bookingNoticeLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return [hours > 0 ? `${hours} ч` : '', remainder > 0 || hours === 0 ? `${remainder} мин` : '']
+    .filter(Boolean).join(' ');
+}

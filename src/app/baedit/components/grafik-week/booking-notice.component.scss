@@ -1,0 +1,64 @@
+@import '../../../../assets/styles/main/color';
+
+.booking-notice {
+  margin-bottom: 16px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid rgba(4, 60, 72, 0.1);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(4, 60, 72, 0.04);
+}
+
+.booking-notice h3 {
+  margin: 0 0 4px;
+  color: $green-dark;
+  font-size: 18px;
+}
+
+.booking-notice__hint {
+  margin: 0 0 10px;
+  color: $grey-dark;
+  font-size: 14px;
+}
+
+.booking-notice__fields,
+.booking-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.booking-notice__field {
+  display: grid;
+  gap: 4px;
+  width: min(8rem, 100%);
+  color: $green-dark;
+}
+
+.booking-notice input,
+.booking-notice button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid $green-basic;
+  border-radius: 10px;
+}
+
+.booking-notice button {
+  color: #fff;
+  background: $green-basic;
+}
+
+.booking-notice .booking-notice__reset {
+  color: $green-dark;
+  background: #fff;
+}
+
+.booking-notice button:disabled {
+  opacity: 0.5;
+}
+
+.booking-notice__error {
+  color: #a93c29;
+}

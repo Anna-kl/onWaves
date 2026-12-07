@@ -8,6 +8,7 @@ import {Group} from "../app/DTO/views/services/IViewGroups";
 import {Injectable} from "@angular/core";
 import {IResponse} from "../app/DTO/classes/IResponse";
 import {IFreeSlotSchedule} from "../app/DTO/views/schedule/IFreeSlotSchedule";
+import { IBookingNotice } from '../app/DTO/views/schedule/IBookingNotice';
 import {IFreeSlotsResponse} from "../app/DTO/views/schedule/IFreeSlotsResponse";
 import {Schedule} from "../app/DTO/classes/schedules/schedule";
 import {IDaysOfSchedule, IViewSchedule} from "../app/DTO/views/schedule/IViewSchedule";
@@ -82,6 +83,7 @@ function normalizeFreeSlotsResponse(raw: IFreeSlotsResponse): IFreeSlotsResponse
     timezone: (pickJson(r, 'timezone', 'TimeZone') ?? pickJson(r, 'timezone', 'Timezone')) as string | undefined,
     utcOffsetMinutes: num('utcOffsetMinutes', 'UtcOffsetMinutes'),
     minLeadTimeMinutes: num('minLeadTimeMinutes', 'MinLeadTimeMinutes'),
+    earliestStartUtc: pickJson(r, 'earliestStartUtc', 'EarliestStartUtc') as string | undefined,
   };
 }
 
@@ -109,6 +111,16 @@ export class ScheduleService {
       headers = headers.set('Authorization', 'Bearer ' + token);
     }
     return headers;
+  }
+
+  getBookingNotice(profileId: string): Observable<IResponse & { data: IBookingNotice }> {
+    return this.http.get<IResponse & { data: IBookingNotice }>(`${this.baseUrl}schedules/booking-notice/${profileId}`,
+      { headers: this.weekHeaders() });
+  }
+
+  saveBookingNotice(profileId: string, minutes: number | null): Observable<IResponse & { data: IBookingNotice }> {
+    return this.http.put<IResponse & { data: IBookingNotice }>(`${this.baseUrl}schedules/booking-notice/${profileId}`,
+      { minBookingNoticeMinutes: minutes }, { headers: this.weekHeaders() });
   }
 
   checkServiceAvailability(id: string, datetime: Date) {
