@@ -29,6 +29,7 @@ export class Service implements subGroup{
   /** Точки, где оказывается услуга «на месте». Пусто — все точки профиля, пока их одна. */
   fixedPointIds?: string[] | null;
   negotiateMobileVisit?: boolean;
+  allowScheduledBooking?: boolean;
   constructor(id: string|null, name: string, gender: Gender[],profileUserId: string, price: IPrice,
               paymentForType: PaymentForType,groupServiceId: string|null,
               about?: string,  duration?: number | null, isTimeUnlimited?: boolean, categoryId?: number, isChecked?: boolean  ) {

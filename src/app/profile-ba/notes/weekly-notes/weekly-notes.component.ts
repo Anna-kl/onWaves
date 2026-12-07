@@ -10,8 +10,10 @@ import { getNameCurrency } from '../../../../helpers/common/price.helpers';
 import { resolveAvatarUrl } from '../../../../helpers/common/avatar1';
 import { BookingJournalWeek, JournalDay, JournalPeriod, JournalVisit } from '../booking-journal-week';
 
-type DayRow = { kind: 'visit'; period: JournalVisit }
-  | { kind: 'free' | 'break' | 'closed'; period: JournalPeriod };
+type VisitRow = { kind: 'visit'; period: JournalVisit }
+  | { kind: 'request'; request: CalendarDayRequest };
+
+type DayRow = VisitRow | { kind: 'free' | 'break' | 'closed'; period: JournalPeriod };
 
 interface WeekRequest {
   profileId: string;
@@ -28,20 +30,21 @@ interface WeekState {
 interface CalendarRequest {
   id: string;
   serviceName: string;
-  needsReply: boolean;
-  date: string;
-  time: string;
+  clientName?: string | null;
+  avatarUrl?: string | null;
+  amount?: number;
+  visitDates?: { date: string; times: string[] }[];
 }
+
+type CalendarDayRequest = Omit<CalendarRequest, 'visitDates'> & { times: string[] };
 
 interface CalendarRequestsState {
-  byDate: ReadonlyMap<string, CalendarRequest[]>;
-  total: number;
-  needsReply: number;
-  loading: boolean;
+  byDate: ReadonlyMap<string, CalendarDayRequest[]>;
   error: boolean;
+  removed: boolean;
 }
 
-const emptyRequests: CalendarRequestsState = { byDate: new Map(), total: 0, needsReply: 0, loading: true, error: false };
+const emptyRequests: CalendarRequestsState = { byDate: new Map(), error: false, removed: false };
 const requestPlural = new Intl.PluralRules('ru');
 
 const minutes = (clock: string): number => {
@@ -108,6 +111,7 @@ export class WeeklyNotesComponent implements OnChanges {
   openDayVisits: string | null = null;
   private loadedWeek?: BookingJournalWeek;
   private publishedDay = '';
+  private agreedHoursByDate = new Map<string, JournalPeriod[]>();
 
   readonly week$ = this.request$.pipe(
     filter(request => !!request.profileId),
@@ -129,17 +133,20 @@ export class WeeklyNotesComponent implements OnChanges {
           catchError(() => of(null)),
         )),
         scan((previous: CalendarRequestsState, items): CalendarRequestsState => {
-          if (!items) return { ...previous, loading: false, error: true };
-          const byDate = new Map<string, CalendarRequest[]>();
-          let needsReply = 0;
-          for (const item of items) {
-            const day = byDate.get(item.date) ?? [];
-            day.push(item);
-            byDate.set(item.date, day);
-            if (item.needsReply) needsReply++;
+          if (!items) return { ...previous, error: true, removed: false };
+          const byDate = new Map<string, CalendarDayRequest[]>();
+          for (const { visitDates, ...request } of items) {
+            for (const { date, times } of visitDates ?? []) {
+              const day = byDate.get(date) ?? [];
+              day.push({ ...request, times });
+              byDate.set(date, day);
+            }
           }
-          return { byDate, total: items.length, needsReply, loading: false, error: false };
+          const ids = new Set(items.map(item => item.id));
+          const removed = Array.from(previous.byDate.values()).some(day => day.some(item => !ids.has(item.id)));
+          return { byDate, error: false, removed };
         }, emptyRequests),
+        tap(state => { if (state.removed) this.load(); }),
         startWith(emptyRequests),
       );
     }),
@@ -174,6 +181,7 @@ export class WeeklyNotesComponent implements OnChanges {
   load(): void {
     this.shareStatus = '';
     this.loadedWeek = undefined;
+    this.agreedHoursByDate.clear();
     this.request$.next({ profileId: this.profileId, anchor: this.anchor || undefined, pointId: this.pointId });
   }
 
@@ -183,6 +191,13 @@ export class WeeklyNotesComponent implements OnChanges {
     this.pointId = week.pointId;
     this.points = week.points;
     this.hasGeneralSchedule = week.hasGeneralSchedule;
+    for (const day of week.days) {
+      this.agreedHoursByDate.set(day.date, day.visits.filter(visit =>
+        visit.negotiationRequestId &&
+        visit.status !== RecordStatus.Created && visit.status !== RecordStatus.Canceled &&
+        minutes(visit.start) < minutes(visit.end) &&
+        (!day.work || visit.start < day.work.start || visit.end > day.work.end)));
+    }
     this.loadedWeek = week;
     this.publishDay(week);
     const periods = week.days.flatMap(day => [...(day.work ? [day.work] : []), ...day.visits]);
@@ -240,27 +255,50 @@ export class WeeklyNotesComponent implements OnChanges {
   }
 
   dateWithRequests(date: string, count = 0): string {
-    return this.dayLabel(date) + (count ? ', ' + this.requestsLabel(count) : '');
+    const hours = this.agreedHours(date);
+    return [this.dayLabel(date),
+      hours.length ? 'рабочие часы по согласованию ' + hours.map(period => period.start + '–' + period.end).join(', ') : '',
+      count ? this.requestsLabel(count) : ''].filter(Boolean).join(', ');
+  }
+
+  agreedHours(date: string): readonly JournalPeriod[] {
+    return this.agreedHoursByDate.get(date) ?? [];
   }
 
   weekRequestCount(dates: string[], requests: CalendarRequestsState): number {
-    return dates.reduce((count, date) => count + (requests.byDate.get(date)?.length ?? 0), 0);
+    return new Set(dates.flatMap(date => (requests.byDate.get(date) ?? []).map(item => item.id))).size;
   }
 
-  trackRequest(_index: number, item: CalendarRequest): string { return item.id; }
+  visitRows(day: JournalDay, requests: CalendarDayRequest[] = []): VisitRow[] {
+    const linked = new Set(day.visits.map(visit => visit.negotiationRequestId));
+    const rows: VisitRow[] = day.visits.map(period => ({ kind: 'visit', period }));
+    for (const request of requests) {
+      if (!linked.has(request.id)) rows.push({ kind: 'request', request });
+    }
+    return rows.sort((a, b) => this.rowStart(a).localeCompare(this.rowStart(b)));
+  }
 
-  dayRows(day: JournalDay): DayRow[] {
+  dayRows(day: JournalDay, requests: CalendarDayRequest[] = []): DayRow[] {
     const rows: DayRow[] = [
-      ...day.visits.map((period): DayRow => ({ kind: 'visit', period })),
+      ...this.visitRows(day, requests),
       ...day.free.map((period): DayRow => ({ kind: 'free', period })),
       ...day.closed.map((period): DayRow => ({ kind: 'closed', period })),
     ];
     if (day.break) rows.push({ kind: 'break', period: day.break });
-    return rows.sort((a, b) => a.period.start.localeCompare(b.period.start));
+    return rows.sort((a, b) => this.rowStart(a).localeCompare(this.rowStart(b)));
+  }
+
+  private rowStart(row: DayRow): string {
+    return row.kind === 'request' ? row.request.times[0] ?? '' : row.period.start;
   }
 
   trackDayRow(index: number, row: DayRow): string {
-    return row.kind === 'visit' ? row.period.id : `${row.kind}:${row.period.start}:${row.period.end}:${index}`;
+    if (row.kind === 'request') return 'request-' + row.request.id;
+    return row.kind === 'visit' ? row.period.id : [row.kind, row.period.start, row.period.end, index].join(':');
+  }
+
+  requestOf(row: DayRow): CalendarDayRequest | null {
+    return row.kind === 'request' ? row.request : null;
   }
 
   visitOf(row: DayRow): JournalVisit | null {
@@ -292,7 +330,10 @@ export class WeeklyNotesComponent implements OnChanges {
 
   toggleMonth(): void {
     this.monthOpen = !this.monthOpen;
-    if (this.monthOpen) this.setMonth(this.anchor.slice(0, 7));
+    if (this.monthOpen) {
+      const shown = this.loadedWeek ? this.selectedDay(this.loadedWeek).date : this.anchor;
+      this.setMonth(shown.slice(0, 7));
+    }
   }
 
   moveMonth(offset: number): void {
@@ -325,11 +366,15 @@ export class WeeklyNotesComponent implements OnChanges {
     return label;
   }
 
-  caption(day: JournalDay): string {
+  caption(day: JournalDay, requests: CalendarDayRequest[] = []): string {
     const count = day.visits.length;
     const rest = count % 100;
-    return count ? `${count} ${rest % 10 === 1 && rest !== 11 ? 'запись'
-      : rest % 10 >= 2 && rest % 10 <= 4 && (rest < 12 || rest > 14) ? 'записи' : 'записей'}` : 'Записей нет';
+    const linked = new Set(day.visits.map(visit => visit.negotiationRequestId));
+    const pending = requests.filter(request => !linked.has(request.id)).length;
+    const bookingLabel = rest % 10 === 1 && rest !== 11 ? 'запись'
+      : rest % 10 >= 2 && rest % 10 <= 4 && (rest < 12 || rest > 14) ? 'записи' : 'записей';
+    return [count ? count + ' ' + bookingLabel : '', pending ? this.requestsLabel(pending) : '']
+      .filter(Boolean).join(' · ') || 'Записей нет';
   }
 
   eligible(day: JournalDay): JournalPeriod[] {

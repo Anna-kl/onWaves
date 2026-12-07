@@ -59,6 +59,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
   businessProfile: IViewBusinessProfile | null = null;
   fixedPoints: IWorkLocation[] = [];
   selectedPointId: string | null = null;
+  choosePoint = false;
   offerServiceIds: ReadonlySet<string> = new Set();
   readonly pointLine = fixedPointLine;
   preSelectedServiceId: string | null = null;
@@ -126,20 +127,41 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
       this.selectedPointId = query;
       return;
     }
-    this.selectedPointId = this.fixedPoints[0]?.id ?? null;
+    this.selectedPointId = this.choosePoint ? null : this.fixedPoints[0]?.id ?? null;
+  }
+
+  get availablePoints(): IWorkLocation[] {
+    return this.choosePoint
+      ? this.fixedPoints.filter(point => this.chooseServices.every(service => serviceOfferedAtPoint(service, point.id)))
+      : this.fixedPoints;
+  }
+
+  get needsPoint(): boolean {
+    return this.choosePoint && this.chooseServices.some(service => serviceWorkLocationType(service) === WorkLocationType.Fixed)
+      && !this.bookingPointId();
   }
 
   private bookingPointId(): string | null {
-    const fixed = this.chooseServices.some(service => serviceWorkLocationType(service) === WorkLocationType.Fixed);
-    return fixed ? this.selectedPointId : null;
+    if (!this.chooseServices.some(service => serviceWorkLocationType(service) === WorkLocationType.Fixed)) return null;
+    if (!this.choosePoint) return this.selectedPointId;
+    const points = this.availablePoints;
+    return points.find(point => point.id === this.selectedPointId)?.id ?? (points.length === 1 ? points[0].id ?? null : null);
   }
 
   get negotiatedServices(): subGroup[] {
     return this.chooseServices.filter(service => service.negotiateMobileVisit);
   }
 
+  get requiredNegotiation(): subGroup[] {
+    return this.negotiatedServices.filter(service => !service.allowScheduledBooking);
+  }
+
+  negotiationLabel(service: subGroup): string {
+    return serviceWorkLocationType(service) === WorkLocationType.Fixed ? 'Согласовать время' : 'Согласовать выезд';
+  }
+
   chooseDate(negotiated?: subGroup){
-    if (this.businessProfile?.isPromo) {
+    if (this.businessProfile?.isPromo || this.needsPoint) {
       return;
     }
     if (this.chooseServices.length > 0) {
@@ -152,12 +174,15 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
         });
         this.location.replaceState(this._route.serializeUrl(returnUrl), '', this.location.getState());
       }
-      const visit = negotiated ?? (this.chooseServices.length === 1 ? this.negotiatedServices[0] : undefined);
+      const visit = negotiated ?? (this.chooseServices.length === 1 ? this.requiredNegotiation[0] : undefined);
       if (visit?.id) {
-        void this._route.navigate(['../mobile-visit', visit.id], { relativeTo: this._activateRoute });
+        void this._route.navigate(['../mobile-visit', visit.id], {
+          relativeTo: this._activateRoute,
+          queryParams: serviceWorkLocationType(visit) === WorkLocationType.Fixed ? { point: this.bookingPointId() } : undefined,
+        });
         return;
       }
-      if (this.negotiatedServices.length) return;
+      if (this.requiredNegotiation.length) return;
       const next = this.chooseServices.every(service => service.isTimeUnlimited) ? '../confirm-record' : '../choose-date';
       this._route.navigate([next], { relativeTo: this._activateRoute, queryParams });
     } else {
@@ -199,7 +224,8 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     this.preSelectedServiceId = query.get('serviceId');
     this.preSelectedServiceIds = bookingServiceIds(this.preSelectedServiceId, query.get('services'));
     this.restoredHours = bookingHours(query.get('hours'));
-    this.suppressAutoDate = query.get('noAutoDate') === '1' || this.preSelectedServiceIds.length > 1;
+    this.choosePoint = query.get('choosePoint') === '1';
+    this.suppressAutoDate = this.choosePoint || query.get('noAutoDate') === '1' || this.preSelectedServiceIds.length > 1;
     this._profileData.sendProfileBA.pipe(take(1)).subscribe(result => {
       this.businessProfile = result;
       if (!result) {
@@ -228,13 +254,19 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
       return;
     }
     const el = this.pickBar.nativeElement;
-    this.pickBarHome = el.parentNode;
+    const home = el.parentElement;
+    this.pickBarHome = home;
     this.pickBarNext = el.nextSibling;
     const media = window.matchMedia('(max-width: 640px)');
     const sync = () => this.syncPickBarDock(media.matches);
     sync();
     media.addEventListener('change', sync);
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      home?.style.setProperty('--pick-bar-height', `${el.offsetHeight}px`);
+    });
+    resize?.observe(el);
     this.destroyRef.onDestroy(() => {
+      resize?.disconnect();
       media.removeEventListener('change', sync);
       if (el.parentElement === document.body && this.pickBarHome) {
         this.pickBarHome.insertBefore(el, this.pickBarNext);
@@ -401,15 +433,14 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     return `${rest} мин`;
   }
 
-  getTextBtn(){
-    if (this.chooseServices.length === 0){
-      return 'Выберите услуги';
-    }
-    if (this.chooseServices.filter(_ => !_.isTimeUnlimited).length === 0){
-      return 'Перейти к оформлению';
-    } else {
-      return 'Выбрать дату';
-    }
+  get hasTimedServices(): boolean {
+    return this.chooseServices.some(service => !service.isTimeUnlimited);
+  }
+
+  get bookingActionLabel(): string {
+    if (this.needsPoint) return 'Выберите адрес';
+    if (!this.chooseServices.length) return 'Выберите услуги';
+    return this.hasTimedServices ? 'Записаться по расписанию' : 'Перейти к оформлению';
   }
 
   private bookingQuery(): Record<string, string> {
@@ -424,6 +455,7 @@ export class GroupServiceComponent implements OnInit, AfterViewInit {
     if (hours.length) query['hours'] = hours.join(',');
     const point = this.bookingPointId();
     if (point) query['point'] = point;
+    if (this.choosePoint) query['choosePoint'] = '1';
     const campaign = this.promoCampaign;
     if (campaign) query['promoCampaign'] = campaign;
     if (this.offerServiceIds?.size) query['offerServices'] = [...this.offerServiceIds].join(',');

@@ -3,46 +3,25 @@
 <div class="cont-vert w100" style="background: #FAFAFC;  padding: 20px;">
   <!-- Лист 1200 -->
   <div class="cont-vert-center-start list1200" style="background: #FAFAFC;"
-    *ngIf="records$|async as records; else loading">
+    *ngIf="notes$ | async as notes; else loading">
     <!--  Мои записи -->
     <div class="w100 cont-horiz-start-start">
       <h3 class="head-notes">
         Мои записи
       </h3>
     </div>
-    <app-mobile-visit-link [profileId]="id"></app-mobile-visit-link>
-    <!-- вкладка 1  Не подтверждено -->
-    <div class="accordion_tab" *ngFor="let record of records">
+    <p *ngIf="recordsLoadError" role="alert">{{ recordsLoadError }}</p>
+    <p *ngIf="requestsLoadError" role="status">{{ requestsLoadError }}</p>
+    <div class="accordion_tab" *ngFor="let row of notes; trackBy: trackNote">
+      <ng-container *ngIf="row.record as record; else requestRow">
       <!-- Услуга кратко -->
       <input type="checkbox" [id]="record.id" #visitToggle [checked]="requestedRecordId === record.id" (change)="visitToggle.checked && checkReview(record)">
       <label class="accordion_tab-label_white" [for]="record.id" style="gap: 10px 10px;">
-        <div class="cont-horiz-between w100 wrap" style="gap: 10px 10px;">
-          <!-- Аватар и имя Юзера -->
-          <div class="cont-horiz">
-            <!-- Аватар Юзера -->
-            <div style="margin-right: 25px;">
-              <img [src]="getAvatar(record.businessProfile.avatarUrl)" class="notes-ava-ba-ua" alt="">
-            </div>
-            <!-- Имя Юзера -->
-            <div>
-              <b>{{record.businessProfile.name}}</b>
-            </div>
-          </div>
-          <!-- Статус записи , время начало записи -->
-          <div class="cont-horiz-start-start wrap">
-            <div style=" margin-right: 25px;">
-              <b [style.color]="getColorLine(record)">
-                {{getStatus(record)}}
-              </b>
-            </div>
-            <div style="margin-right: 25px;" *ngIf="record.start">
-              {{toLocale(record.start)|date:'d MMMM YYYY, HH:mm' }}
-            </div>
-            <div style="margin-right: 25px;" *ngIf="!record.start">
-              Без ограничения по времени
-            </div>
-          </div>
-        </div>
+        <ng-container *ngTemplateOutlet="rowHeading; context: {
+          name: record.businessProfile.name, avatar: record.businessProfile.avatarUrl,
+          status: getStatus(record), color: getColorLine(record),
+          start: record.start ? toLocale(record.start) : null, dateText: 'Без ограничения по времени'
+        }"></ng-container>
       </label>
       <!-- Содержимое вкладки -->
       <div class="accordion_tab-content_white">
@@ -354,6 +333,18 @@
       </div>
     </div-->
       <!-- Контакты  END -->
+      </ng-container>
+      <ng-template #requestRow>
+        <a *ngIf="row.request as request" class="accordion_tab-label_white notes-request-row"
+           [routerLink]="['/mobile-visit-requests', request.id]" [queryParams]="{ profileId: id }">
+          <ng-container *ngTemplateOutlet="rowHeading; context: {
+            name: request.masterName || request.serviceName, avatar: request.masterAvatarUrl,
+            status: 'На согласовании', color: '#006174',
+            start: request.timeOptions === 1 ? request.visitTime : null,
+            dateText: request.timeOptions ? request.timeOptions + (request.timeOptions === 1 ? ' вариант времени' : ' варианта времени') : ''
+          }"></ng-container>
+        </a>
+      </ng-template>
     </div><!--list1200-->
   </div>
   <ng-template #loading>
@@ -361,6 +352,21 @@
     <ng-template #pendingRecords><app-loader-on-waves></app-loader-on-waves></ng-template>
   </ng-template>
 </div>
+<ng-template #rowHeading let-name="name" let-avatar="avatar" let-status="status" let-color="color"
+             let-start="start" let-dateText="dateText">
+  <div class="cont-horiz-between w100 wrap" style="gap: 10px 10px;">
+    <div class="cont-horiz">
+      <div style="margin-right: 25px;">
+        <img [src]="getAvatar(avatar)" class="notes-ava-ba-ua" alt="">
+      </div>
+      <b>{{ name }}</b>
+    </div>
+    <div class="cont-horiz-start-start wrap">
+      <div style="margin-right: 25px;"><b [style.color]="color">{{ status }}</b></div>
+      <div style="margin-right: 25px;">{{ start ? (start | date:'d MMMM YYYY, HH:mm') : dateText }}</div>
+    </div>
+  </div>
+</ng-template>
 <ng-template #rescheduleModal>
   <div class="client-reschedule" *ngIf="rescheduleRecord as record" role="dialog" aria-labelledby="client-reschedule-title">
     <button type="button" class="client-reschedule__close" (click)="closeReschedule()" aria-label="Закрыть"></button>

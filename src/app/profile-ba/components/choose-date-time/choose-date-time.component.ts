@@ -68,6 +68,16 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
   restoreMessage = false;
   private storedSelection: StoredBookingSelection | null = null;
 
+  get negotiableService(): subGroup | null {
+    if (this.services.length !== 1 || this.awardId || this.couponOnly ||
+        this.route.snapshot.queryParamMap.has('promoCampaign')) {
+      return null;
+    }
+
+    const [service] = this.services;
+    return service.negotiateMobileVisit && service.allowScheduledBooking ? service : null;
+  }
+
   constructor(
     private readonly scheduleService: ScheduleService,
     private readonly groupService: GroupService,
@@ -110,6 +120,7 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
 
     this.isLoading = true;
     this.loadError = false;
+    this.services = [];
     this.isChoosed = false;
     this.daySetInterval = null;
     this.dayId = null;
@@ -134,9 +145,10 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
         const legacyDuration = this.findChosenService(requestedServiceId)?.duration ?? this.storedSelection?.duration;
         return loadBookingServices(this.groupService, profileId, serviceIds, hours, legacyDuration).pipe(
           switchMap(services => {
+            this.services = services;
             const duration = services.reduce((sum, item) => sum + (item.duration ?? 0), 0);
             // Безлимит: слотов нет, duration=0. Не грузим календарь — сразу к оформлению.
-            if (services.some(service => service.negotiateMobileVisit) || services.every(service => service.isTimeUnlimited)) {
+            if (services.some(service => service.negotiateMobileVisit && !service.allowScheduledBooking) || services.every(service => service.isTimeUnlimited)) {
               return this.profileService.getViewProfile(profileId).pipe(
                 map(profile => ({profile, services, duration, schedule: null as Schedule[] | null, skipSlots: true}))
               );
@@ -166,16 +178,17 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: ({profile, services, duration, schedule, skipSlots}) => {
-        this.services = services;
         this.workDays = schedule;
         this.duration = duration;
         this.profileData.transferProfileBA(profile);
         this.profileData.transferChooseService(this.services);
 
-        const negotiated = services.find(service => service.negotiateMobileVisit);
+        const negotiated = services.find(service => service.negotiateMobileVisit && !service.allowScheduledBooking);
         if (negotiated) {
           if (services.length === 1) {
-            void this.router.navigate(['/', link, 'mobile-visit', negotiated.id], { replaceUrl: true });
+            void this.router.navigate(['/', link, 'mobile-visit', negotiated.id], {
+              queryParams: { point: this.route.snapshot.queryParamMap.get('point') }, replaceUrl: true,
+            });
           } else {
             void this.router.navigate(['/', link, 'choose-service'], { queryParams: { ...this.route.snapshot.queryParams, noAutoDate: 1 }, replaceUrl: true });
           }
@@ -304,7 +317,7 @@ export class ChooseDateTimeComponent implements OnInit, OnDestroy {
       if (value !== null && value !== undefined && `${value}` !== '') query[key] = value as string | number;
     });
     if (this.pointId) query['point'] = this.pointId;
-    for (const key of ['promoCampaign', 'award', 'services', 'hours', 'offerServices']) {
+    for (const key of ['promoCampaign', 'award', 'services', 'hours', 'offerServices', 'choosePoint']) {
       const value = this.route.snapshot.queryParamMap.get(key);
       if (value) query[key] = value;
     }

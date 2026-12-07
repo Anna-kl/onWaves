@@ -1,17 +1,23 @@
 <div class="parent-grey-light main-page">
-  <div class="disp1 top170" >
-    <div class="cont-horiz wrap768">
+  <div class="disp1">
+    <div class="cont-horiz wrap768 date-time-layout">
       <!--- Левая колонка --->
       <section class="left-ba-profile">
         <app-column-baprofile [id]="id"> 
         </app-column-baprofile>
       </section >
       <!-- Правая колонка DATA-->
-      <section class="w100 cont-vert">
-        <div class="cont-horiz-start w100" style="height: 108px; padding-left: 7px;">
-          <div class="btn-back" (click)="inBack()"></div>
-          <h3>Дата и время</h3>
-        </div> 
+      <section class="w100 cont-vert date-time-main">
+        <div class="date-time-header">
+          <div class="date-time-heading">
+            <button type="button" class="btn-back" aria-label="Назад" (click)="inBack()"></button>
+            <h3>Дата и время</h3>
+          </div>
+          <a *ngIf="negotiableService as service"
+             class="date-time-negotiate"
+             [routerLink]="['../mobile-visit', service.id]"
+             [queryParams]="{ point: pointId }">Согласовать время</a>
+        </div>
         <div class="schedule-state" *ngIf="isLoading" aria-live="polite">
           <div class="schedule-state__icon schedule-state__icon--loading"></div>
           <strong>Загружаем свободные даты</strong>

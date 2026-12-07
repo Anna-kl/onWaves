@@ -11,7 +11,7 @@ import { RecordService } from '../../../services/record.service';
   providers: [RecordService],
   template: `
     <a *ngIf="id" [routerLink]="['/mobile-visit-requests']" [queryParams]="{ profileId: id }">
-      Запросы на выезд <strong *ngIf="awaiting$ | async as count" aria-label="Ожидают ответа">{{ count }}</strong>
+      Запросы на согласование <strong *ngIf="awaiting$ | async as count" aria-label="Ожидают ответа">{{ count }}</strong>
     </a>`,
   styles: [`
     :host { display: block; width: 100%; }

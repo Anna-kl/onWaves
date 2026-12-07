@@ -64,6 +64,12 @@ export class RecordService {
     });
   }
 
+  activeMobileVisitRequests(profileId: string): Observable<IResponse> {
+    return this.http.get<IResponse>(this.mobileVisits + profileId, {
+      headers: this.authHeaders(), params: { activeOnly: 'true' },
+    });
+  }
+
   mobileVisitCalendar(profileId: string): Observable<IResponse> {
     return this.http.get<IResponse>(`${this.mobileVisits}${profileId}/calendar`, { headers: this.authHeaders() });
   }

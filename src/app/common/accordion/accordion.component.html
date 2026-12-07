@@ -226,12 +226,13 @@
             </div>
           </div>
 
-          <button type="button"
-                  class="svc__cta"
-                  *ngIf="canBook && !isUpdate"
-                  (click)="bookService(svc, $event)">
-            {{ svc.negotiateMobileVisit ? 'Согласовать выезд' : 'Записаться' }}
-          </button>
+          <div *ngIf="canBook && !isUpdate" class="svc__booking-actions">
+            <button type="button" class="svc__cta" (click)="bookService(svc, $event)">
+              {{ svc.allowScheduledBooking ? 'Записаться по расписанию' : (svc.negotiateMobileVisit ? negotiationLabel(svc) : 'Записаться') }}
+            </button>
+            <button *ngIf="svc.negotiateMobileVisit && svc.allowScheduledBooking" type="button" class="svc__cta svc__cta--secondary"
+                    (click)="bookService(svc, $event, true)">{{ negotiationLabel(svc) }}</button>
+          </div>
 
           <p class="svc__about" *ngIf="svc.about">{{ svc.about }}</p>
 

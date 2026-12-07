@@ -28,6 +28,10 @@ import { IFreeSlotSchedule } from '../../DTO/views/schedule/IFreeSlotSchedule';
 import { IPendingReschedule } from '../../DTO/views/records/IPendingReschedule';
 import { toCalendarDate } from '../../profile-ba/helpers/booking-date';
 import { formatDateTimeForApi, toHoursMinutesString } from '../../../helpers/dateUtils/dateUtils';
+import { ActiveMobileVisitItem } from '../../profile-ba/mobile-visit/mobile-visit.models';
+
+type NoteRow = { key: string; record: IViewRecordUser; request?: never }
+  | { key: string; request: ActiveMobileVisitItem; record?: never };
 
 interface ReviewState {
   loading: boolean;
@@ -47,8 +51,9 @@ export class MyNotesComponent implements OnInit {
 
   id!: string | null;
   get requestedRecordId(): string | null { return this.route.snapshot.queryParamMap.get('recordId'); }
-  records$: Observable<IViewRecordUser[] | null> | null = null;
+  notes$: Observable<NoteRow[] | null> | null = null;
   recordsLoadError = '';
+  requestsLoadError = '';
   reviewActions: { [recordId: string]: ReviewState | undefined } = {};
   cancelError: Record<string, string | undefined> = {};
   protected readonly canCancelRecord = canCancelRecord;
@@ -76,7 +81,8 @@ export class MyNotesComponent implements OnInit {
 
   public async getListRecords(){
     this.recordsLoadError = '';
-    this.records$ = this._apiRecords.getUserRecords(this.id!, formatDateTimeForApi()).pipe(
+    this.requestsLoadError = '';
+    const records = this._apiRecords.getUserRecords(this.id!, formatDateTimeForApi()).pipe(
       switchMap(records => {
         const checks = (records ?? []).filter(record => this.canCheckReview(record)).map(record => this.reviewState(record));
         return (checks.length ? forkJoin(checks) : of([])).pipe(map(() => records));
@@ -90,7 +96,32 @@ export class MyNotesComponent implements OnInit {
         return of(null);
       }),
     );
+    this.notes$ = this._apiRecords.activeMobileVisitRequests(this.id!).pipe(
+      map(response => {
+        if (response.code !== 200 || !Array.isArray(response.data?.items)) {
+          throw new Error('Failed to load active visit requests');
+        }
+        return (response.data.items as ActiveMobileVisitItem[]).filter(request =>
+          request.status === 'AwaitingMaster' || request.status === 'AwaitingClient');
+      }),
+      catchError(() => {
+        this.requestsLoadError = 'Не удалось загрузить заявки на согласование.';
+        return of([] as ActiveMobileVisitItem[]);
+      }),
+      // Read bookings after requests so a just-confirmed visit is visible in the same refresh.
+      switchMap(requests => records.pipe(map(bookings => {
+        if (bookings === null && requests.length === 0) return null;
+        const linked = new Set((bookings ?? []).map(record => record.negotiationRequestId));
+        const rows: NoteRow[] = requests.filter(request => !linked.has(request.id))
+          .map(request => ({ key: 'request-' + request.id, request }));
+        rows.push(...(bookings ?? []).map(record => ({ key: 'record-' + record.id, record })));
+        return rows;
+      }))),
+    );
+  }
 
+  trackNote(_index: number, row: NoteRow): string {
+    return row.key;
   }
 
   getStatus(item: IViewRecordUser){

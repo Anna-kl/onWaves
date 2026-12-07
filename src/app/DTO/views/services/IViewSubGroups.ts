@@ -18,4 +18,5 @@ export interface subGroup {
     /** Точки, где оказывается услуга «на месте». */
     fixedPointIds?: string[] | null;
     negotiateMobileVisit?: boolean;
+    allowScheduledBooking?: boolean;
   }

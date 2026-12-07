@@ -780,6 +780,18 @@ input:checked + .accordion_tab-label-graphics::after {
   transition: transform .12s ease, box-shadow .2s ease, background .2s ease;
 }
 
+.svc__booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.svc__cta--secondary {
+  background: #fff;
+  color: #006174;
+  border: 1px solid #006174;
+}
+
 .svc__cta:hover {
   background: $green-dark;
 }

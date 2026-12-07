@@ -21,54 +21,58 @@
               <span class="back-master__name" *ngIf="businessProfile?.name">{{ businessProfile?.name }}</span>
             </span>
           </a>
-          <section #pickBar class="pick-bar" aria-live="polite">
-            <div class="pick-bar__row">
-              <div class="pick-bar__info">
-                <div class="pick-bar__count">
-                  <span class="pick-bar__badge" aria-hidden="true">{{ countService }}</span>
-                  <span class="pick-bar__count-text">{{ servicesWord }}</span>
-                </div>
-                <div class="pick-bar__line" *ngIf="selectionNames || countService > 0">
-                  <p class="pick-bar__service" *ngIf="selectionNames">{{ selectionNames }}</p>
-                  <div class="pick-bar__meta">
-                    <span class="pick-bar__price" *ngIf="countService > 0">{{ selectionPrice }}</span>
-                    <span class="pick-bar__time" *ngIf="durationLabel">
-                      <svg class="pick-bar__time-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <circle cx="12" cy="12" r="8"/>
-                        <path d="M12 8v5l3 2" stroke-linecap="round"/>
-                      </svg>
-                      {{ durationLabel }}
-                    </span>
-                  </div>
+          <section #pickBar class="pick-bar" [hidden]="businessProfile?.isPromo && !countService">
+            <div class="pick-bar__summary" aria-live="polite">
+              <p class="pick-bar__count" *ngIf="countService > 1">{{ countService }} {{ servicesWord }}</p>
+              <div class="pick-bar__line" *ngIf="countService > 0">
+                <p class="pick-bar__service">{{ selectionNames }}</p>
+                <div class="pick-bar__meta">
+                  <span class="pick-bar__price">{{ selectionPrice }}</span>
+                  <span class="pick-bar__time" *ngIf="durationLabel as duration">
+                    <svg class="pick-bar__time-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <circle cx="12" cy="12" r="8"/>
+                      <path d="M12 8v5l3 2" stroke-linecap="round"/>
+                    </svg>
+                    {{ duration }}
+                  </span>
                 </div>
               </div>
-              <button type="button"
-                      (click)="chooseDate()"
-                      class="pick-bar__cta"
-                      [disabled]="countService === 0"
-                      *ngIf="!businessProfile?.isPromo && !(negotiatedServices.length && chooseServices.length > 1)">
-                <span>{{ negotiatedServices.length ? 'Согласовать выезд' : getTextBtn() }}</span>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <rect x="4" y="5" width="16" height="16" rx="3"/>
-                  <path d="M8 3v4M16 3v4M4 10h16" stroke-linecap="round"/>
-                </svg>
-              </button>
             </div>
-            <div *ngIf="!businessProfile?.isPromo && negotiatedServices.length && chooseServices.length > 1">
-              <p>Оформите согласуемый выезд отдельно. Остальные услуги останутся выбранными.</p>
-              <button type="button" class="pick-bar__cta" *ngFor="let service of negotiatedServices" (click)="chooseDate(service)">
-                Согласовать выезд · {{ service.name }}
-              </button>
-            </div>
+            <ng-container *ngIf="!businessProfile?.isPromo">
+              <div class="pick-bar__actions" [class.pick-bar__actions--selected]="countService > 0">
+                <p class="pick-bar__hint" *ngIf="chooseServices.length > 1 && requiredNegotiation.length">
+                  Оформите согласование отдельно. Остальные услуги останутся выбранными.
+                </p>
+                <div class="pick-bar__choices" role="group" aria-label="Способ записи">
+                  <button *ngIf="!requiredNegotiation.length" type="button" class="pick-bar-choice pick-bar-choice--schedule"
+                          [disabled]="countService === 0 || needsPoint" (click)="chooseDate()">
+                    <span class="pick-bar-choice__text">
+                      <strong>{{ bookingActionLabel }}</strong>
+                      <small *ngIf="hasTimedServices">Выбрать свободное окно</small>
+                    </span>
+                    <span *ngIf="countService > 0" class="pick-bar-choice__arrow" aria-hidden="true"></span>
+                  </button>
+                  <button *ngFor="let service of negotiatedServices" type="button" class="pick-bar-choice pick-bar-choice--negotiate"
+                        [disabled]="needsPoint" (click)="chooseDate(service)">
+                    <span class="pick-bar-choice__text">
+                      <strong>{{ negotiationLabel(service) }}</strong>
+                      <small>{{ chooseServices.length > 1 ? service.name : 'Предложить удобное время мастеру' }}</small>
+                    </span>
+                    <span class="pick-bar-choice__arrow" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </ng-container>
           </section>
           <section class="service-list-section" *ngIf="businessProfile">
             <app-booking-benefits [masterId]="businessProfile.id" [slug]="businessProfile.link" [services]="chooseServices"
                                   [couponOnly]="offerServiceIds.size > 0" [promoCampaign]="promoCampaign"
                                   (priceChange)="onSelectionPrice($event)"></app-booking-benefits>
-            <div class="point-chips" *ngIf="fixedPoints.length > 1 && !offerServiceIds.size">
+            <div class="point-chips" *ngIf="availablePoints.length > 1 && (choosePoint || !offerServiceIds.size)">
               <p class="point-chips__label">Куда прийти</p>
-              <button type="button" class="point-chips__btn" *ngFor="let point of fixedPoints"
+              <button type="button" class="point-chips__btn" *ngFor="let point of availablePoints"
                       [class.point-chips__btn--on]="point.id === selectedPointId"
+                      [attr.aria-pressed]="point.id === selectedPointId"
                       (click)="selectPoint(point.id)">
                 {{ pointLine(point) }}
               </button>
@@ -80,7 +84,8 @@
                 [preSelectedServiceIds]="preSelectedServiceIds"
                 [pointId]="fixedPoints.length > 1 || offerServiceIds.size ? selectedPointId : null"
                 [offerServiceIds]="offerServiceIds"
-                [canBook]="!businessProfile.isPromo"
+                [canBook]="!businessProfile.isPromo && !choosePoint"
+                [workLocations]="fixedPoints"
                 (setServices)="setService($event)">
               </app-accordion>
             </article>

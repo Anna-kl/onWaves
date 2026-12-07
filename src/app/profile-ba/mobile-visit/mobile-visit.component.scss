@@ -10,7 +10,7 @@ p { margin: 6px 0 10px; }
 fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 legend { font-size: 16px; font-weight: 700; }
 label { display: grid; gap: 4px; padding: 4px 0; font-size: 13px; font-weight: 650; min-width: 0; }
-input:not([type='radio']), textarea { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 6px 9px; border: 1px solid #bdd4d8; border-radius: 8px; background: #fff; color: #043c48; font: inherit; }
+input:not([type='radio']), select, textarea { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 6px 9px; border: 1px solid #bdd4d8; border-radius: 8px; background: #fff; color: #043c48; font: inherit; }
 .fields { display: grid; gap: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .time { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .time-row { background: #f5faf9; padding: 8px; border-radius: 8px; margin: 6px 0; }
@@ -25,7 +25,7 @@ input:not([type='radio']), textarea { display: block; width: 100%; min-width: 0;
 .primary:disabled { background: #d3e2e4; color: #485e68; cursor: default; }
 .secondary, .text-button { background: white; color: #006174; border: 1px solid #bdd4d8; padding: 5px 10px; margin-top: 5px; }
 .text-button { border: 0; background: transparent; padding: 4px 6px; }
-:is(a, button, input, textarea):focus-visible { outline: 2px solid #006174; outline-offset: 3px; }
+:is(a, button, input, select, textarea):focus-visible { outline: 2px solid #006174; outline-offset: 3px; }
 .notice { border-radius: 9px; padding: 9px; background: #ecf5f6; margin-bottom: 10px; }
 .error { background: #fff1ef; color: #8e2d27; }
 .history { padding-left: 19px; margin: 8px 0 13px; }

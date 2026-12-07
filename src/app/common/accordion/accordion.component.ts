@@ -17,6 +17,7 @@ import {
 import { Service } from "../../DTO/classes/services/Service";
 import { PaymentForType } from "../../DTO/enums/paymentForType";
 import { WorkLocationType } from "../../DTO/enums/workLocationType";
+import { IWorkLocation } from "../../DTO/views/IWorkLocation";
 import { IViewImage } from "../../DTO/views/images/IViewImage";
 import { IAlbumWithFoto } from "../../DTO/views/images/IAlbumWithFoto";
 import { DomSanitizer } from "@angular/platform-browser";
@@ -26,7 +27,7 @@ import { getHours, getMinutes } from "../../../helpers/common/timeHelpers";
 import { ConfirmWithoutTimeComponent } from "./modals/confirm-without-time/confirm-without-time.component";
 import { IPrice } from 'src/app/DTO/views/services/IPrice';
 import { BehaviorSubject, catchError, finalize, forkJoin, map, Observable, of, shareReplay, startWith, Subject, Subscription, switchMap, take, tap, timeout } from 'rxjs';
-import { serviceFixedPointIds, serviceOfferedAtPoint, serviceWorkLocationType } from 'src/helpers/common/address';
+import { fixedPointsOf, serviceFixedPointIds, serviceOfferedAtPoint, serviceWorkLocationType } from 'src/helpers/common/address';
 import { resetHourly } from 'src/helpers/common/hourly';
 import { normalizeImageMedia, toMediaCard } from '../../../helpers/common/media.helpers';
 import { displayPriceUnit, formatPriceAmount, isPriceBoundSet } from '../../../helpers/common/price.helpers';
@@ -281,7 +282,11 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
   }
 
   /** Почасовая сначала требует длительность, безлимитная сразу ведёт к оформлению. */
-  bookService(svc: Service | subGroup, event?: Event): void {
+  negotiationLabel(svc: Service | subGroup): string {
+    return serviceWorkLocationType(svc) === WorkLocationType.Fixed ? 'Согласовать время' : 'Согласовать выезд';
+  }
+
+  bookService(svc: Service | subGroup, event?: Event, negotiate = false): void {
     event?.stopPropagation();
     if (!this.canBook || this.isUpdate || !svc.id) {
       return;
@@ -290,16 +295,28 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
     if (!slug) {
       return;
     }
-    if (svc.negotiateMobileVisit) {
-      void this._route.navigate(['/', slug, 'mobile-visit', svc.id]);
+    const points = serviceWorkLocationType(svc) === WorkLocationType.Fixed
+      ? fixedPointsOf(this.workLocations).filter(location => location.id && serviceOfferedAtPoint(svc, location.id))
+      : [];
+    const selectedPoint = points.find(location => location.id === this.pointId);
+    const point = selectedPoint?.id ?? (points.length === 1 ? points[0].id : null);
+    if (svc.negotiateMobileVisit && (negotiate || !svc.allowScheduledBooking)) {
+      void this._route.navigate(['/', slug, 'mobile-visit', svc.id], {
+        queryParams: point ? { point } : undefined,
+      });
       return;
     }
-    const step = svc.isTimeUnlimited ? 'confirm-record'
+    const choosePoint = !point && points.length > 1;
+    const step = choosePoint ? 'choose-service' : svc.isTimeUnlimited ? 'confirm-record'
       : svc.paymentForType === PaymentForType.ForHour ? 'choose-service' : 'choose-date';
+    const currentQuery = this._activateRoute.snapshot.queryParamMap;
     this._route.navigate(['/', slug, step], {
       queryParams: {
         serviceId: svc.id,
-        promoCampaign: this._activateRoute.snapshot.queryParamMap.get('promoCampaign'),
+        promoCampaign: currentQuery.get('promoCampaign'),
+        offerServices: currentQuery.get('offerServices'),
+        ...(point ? { point } : {}),
+        ...(choosePoint ? { choosePoint: 1 } : {}),
       },
     });
   }
@@ -353,6 +370,7 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
   @Input() profileId: string | null = null;
   /** Если задана, в прайсе остаются услуги «на месте» этой точки. */
   @Input() pointId: string | null = null;
+  @Input() workLocations: readonly IWorkLocation[] = [];
   @Input() offerServiceIds: ReadonlySet<string> = new Set();
   @Input() chooseServices: subGroup[] = [];
   @Output() setServices = new EventEmitter<subGroup[]>();
@@ -479,6 +497,7 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
               service.workLocationType = serviceWorkLocationType(_);
               service.fixedPointIds = serviceFixedPointIds(_);
               service.negotiateMobileVisit = _.negotiateMobileVisit;
+              service.allowScheduledBooking = _.allowScheduledBooking;
               service.images = _.images;
               service.serviceStatus = _.serviceStatus;
               return service;
@@ -530,6 +549,7 @@ export class AccordionComponent implements OnInit, OnChanges, AfterViewInit, OnD
                       workLocationType: serviceWorkLocationType(x),
                       fixedPointIds: serviceFixedPointIds(x),
                       negotiateMobileVisit: x.negotiateMobileVisit,
+                      allowScheduledBooking: x.allowScheduledBooking,
                       images: x.images,
                     })),
                   })),

@@ -264,6 +264,7 @@ export class Arenda2Component implements OnInit, OnDestroy {
             this.locationType = serviceWorkLocationType(this.service) ?? null;
             this.fixedPointIds = serviceFixedPointIds(this.service);
             this.negotiateMobileVisit = !!this.service.negotiateMobileVisit;
+            this.allowScheduledBooking = !!this.service.allowScheduledBooking;
             this.applyNailPieceUnit(this.service.name, selectedGroup?.name);
   }
           
@@ -308,7 +309,9 @@ export class Arenda2Component implements OnInit, OnDestroy {
   /** Формат оказания услуги (radio). Значение выбирается в app-service-format-select. */
   locationType: WorkLocationType | null = null;
   fixedPointIds: string[] = [];
+  readonly WorkLocationType = WorkLocationType;
   negotiateMobileVisit = false;
+  allowScheduledBooking = false;
   fixedPointChoices = 0;
 
   isFormValid(): boolean {
@@ -505,7 +508,10 @@ export class Arenda2Component implements OnInit, OnDestroy {
     service.serviceStatus = this.service?.serviceStatus ?? service.serviceStatus;
     service.workLocationType = this.locationType;
     service.fixedPointIds = this.locationType === WorkLocationType.Fixed ? this.fixedPointIds : [];
-    service.negotiateMobileVisit = this.locationType === WorkLocationType.Mobile && this.negotiateMobileVisit;
+    service.negotiateMobileVisit = this.negotiateMobileVisit &&
+      (this.locationType === WorkLocationType.Mobile || this.locationType === WorkLocationType.Fixed);
+    service.allowScheduledBooking = service.negotiateMobileVisit && this.locationType === WorkLocationType.Fixed
+      && this.allowScheduledBooking;
 
     // ══════════════════════════════════════════════════════════════
     // КРИТИЧНО: Передаем requestId для идемпотентности

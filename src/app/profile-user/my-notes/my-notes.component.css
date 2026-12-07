@@ -12,6 +12,21 @@
   }
 }
 
+.notes-request-row {
+  gap: 10px;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.notes-request-row::after {
+  transform: rotate(-90deg);
+}
+
+.notes-request-row:focus-visible {
+  outline: 2px solid #006174;
+  outline-offset: -2px;
+}
+
 .color-note_ready {
   color: #4FB229;
 }

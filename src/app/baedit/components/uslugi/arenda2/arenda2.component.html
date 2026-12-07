@@ -310,10 +310,20 @@
             (pointIdsChange)="fixedPointIds = $event; isErrorPoints = false"
             (pointChoiceCount)="fixedPointChoices = $event">
           </app-service-format-select>
-          <label *ngIf="locationType === 1">
-            <input type="checkbox" [(ngModel)]="negotiateMobileVisit" [ngModelOptions]="{standalone: true}">
-            Согласовывать время выезда
-          </label>
+          <div *ngIf="locationType === WorkLocationType.Mobile || locationType === WorkLocationType.Fixed"
+               class="cont-horiz-start" style="min-height: 44px">
+            <input class="custom-checkbox" id="negotiateMobileVisit" type="checkbox"
+                   [(ngModel)]="negotiateMobileVisit" [ngModelOptions]="{standalone: true}">
+            <label for="negotiateMobileVisit">
+              {{ locationType === WorkLocationType.Fixed ? 'Согласовывать время записи' : 'Согласовывать время выезда' }}
+            </label>
+          </div>
+          <div *ngIf="locationType === WorkLocationType.Fixed && negotiateMobileVisit"
+               class="cont-horiz-start" style="min-height: 44px">
+            <input class="custom-checkbox" id="allowScheduledBooking" type="checkbox"
+                   [(ngModel)]="allowScheduledBooking" [ngModelOptions]="{standalone: true}">
+            <label for="allowScheduledBooking">Разрешить также запись по расписанию</label>
+          </div>
           <div class="alert-validation" *ngIf="isErrorFormat" style="color: #d46c54; margin-bottom: 12px;">
             *Выберите формат оказания услуги
           </div>

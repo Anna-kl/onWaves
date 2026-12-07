@@ -1,5 +1,83 @@
 :root { --tabbar-h: 44px; }
 
+.date-time-layout {
+  align-items: flex-start;
+}
+
+.date-time-main {
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.date-time-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+  padding: 12px 16px;
+}
+
+.date-time-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.date-time-heading .btn-back {
+  flex-shrink: 0;
+  margin: 0;
+  background-color: transparent;
+}
+
+.date-time-heading h3 {
+  margin: 0;
+}
+
+.date-time-negotiate {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #006174;
+  border-radius: 12px;
+  background: #fff;
+  color: #006174;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.date-time-negotiate:hover {
+  background: #eaf5f5;
+}
+
+.date-time-negotiate:focus-visible,
+.date-time-heading .btn-back:focus-visible {
+  outline: 2px solid #006174;
+  outline-offset: 2px;
+}
+
+@media (max-width: 380px) {
+  .date-time-header {
+    column-gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .date-time-heading {
+    gap: 8px;
+  }
+
+  .date-time-heading .btn-back {
+    width: 44px;
+  }
+
+  .date-time-negotiate {
+    padding-inline: 6px;
+  }
+}
+
 .schedule-state {
   align-items: center;
   background: #fff;
@@ -63,7 +141,7 @@ app-set-interval-start {
 
   margin-bottom: 30px;
 }  
-@media screen and (max-width: 640px){
+@media screen and (max-width: 768px){
     .left-ba-profile{
       display:none;
     }  

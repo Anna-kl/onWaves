@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Component, DestroyRef } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { CurrencyType } from 'src/app/DTO/enums/currencyType';
@@ -20,37 +21,50 @@ describe('MyNotesComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({});
-    recordsApi = { getUserRecords: jasmine.createSpy().and.returnValue(of(records)) };
+    recordsApi = {
+      getUserRecords: jasmine.createSpy().and.returnValue(of(records)),
+      activeMobileVisitRequests: jasmine.createSpy().and.returnValue(of({ code: 200, data: { items: [] } })),
+    };
     reviews = { eligibility: jasmine.createSpy().and.returnValue(of({canReview:true})) };
     component = new MyNotesComponent(recordsApi, {} as any, {} as any, {} as any, {} as any, reviews, {} as ScheduleService, TestBed.inject(DestroyRef));
     component.id = 'client';
   });
 
   it('loads review actions when the record list is opened', async () => {
-    await component.getListRecords(); await firstValueFrom(component.records$!);
+    await component.getListRecords(); await firstValueFrom(component.notes$!);
     expect(reviews.eligibility).toHaveBeenCalledOnceWith('done'); expect(component.reviewActions['done']?.eligibility?.canReview).toBeTrue();
     expect(component.reviewActions['cancelled']).toBeUndefined();
   });
   it('keeps the records visible and exposes retry when an eligibility request fails', async () => {
     reviews.eligibility.and.returnValue(throwError(() => ({status:500})));
-    await component.getListRecords(); expect(await firstValueFrom(component.records$!)).toEqual(records);
+    await component.getListRecords(); expect((await firstValueFrom(component.notes$!))?.map(row => row.record)).toEqual(records);
     expect(component.reviewActions['done']?.error).toBeTruthy(); expect(component.reviewActions['done']?.loading).toBeFalse();
   });
   it('keeps the existing review identifier for the edit action', async () => {
     reviews.eligibility.and.returnValue(of({canReview:false,existingReviewId:'existing',reason:'review_already_exists'}));
-    await component.getListRecords(); await firstValueFrom(component.records$!);
+    await component.getListRecords(); await firstValueFrom(component.notes$!);
     expect(component.reviewActions['done']?.eligibility?.existingReviewId).toBe('existing');
+  });
+
+  it('replaces an active request with its linked booking in a concurrent refresh', async () => {
+    recordsApi.activeMobileVisitRequests.and.returnValue(of({ code: 200, data: { items: [
+      { id: 'linked-request', serviceName: 'Linked', status: 'AwaitingClient' },
+      { id: 'open-request', serviceName: 'Open', status: 'AwaitingMaster' },
+    ] } }));
+    recordsApi.getUserRecords.and.returnValue(of([{ ...records[0], negotiationRequestId: 'linked-request' }]));
+    await component.getListRecords();
+    expect((await firstValueFrom(component.notes$!))?.map(row => row.key)).toEqual(['request-open-request', 'record-done']);
   });
 
   it('показывает причину отказа вместо загрузки записей', async () => {
     recordsApi.getUserRecords.and.returnValue(throwError(() => ({ status: 401 })));
     await component.getListRecords();
-    expect(await firstValueFrom(component.records$!)).toBeNull();
+    expect(await firstValueFrom(component.notes$!)).toBeNull();
     expect(component.recordsLoadError).toBe('Войдите, чтобы посмотреть свои записи.');
 
     recordsApi.getUserRecords.and.returnValue(throwError(() => ({ status: 403 })));
     await component.getListRecords();
-    expect(await firstValueFrom(component.records$!)).toBeNull();
+    expect(await firstValueFrom(component.notes$!)).toBeNull();
     expect(component.recordsLoadError).toBe('Эти записи доступны владельцу профиля.');
   });
 });
@@ -80,18 +94,17 @@ describe('MyNotesComponent template', () => {
       },
     ];
     TestBed.configureTestingModule({
-      imports: [CommonModule],
+      imports: [CommonModule, RouterTestingModule],
       declarations: [MyNotesComponent, LoaderStubComponent, CalendarStubComponent],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'client' }) } } },
-        { provide: Router, useValue: {} },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'client' }), queryParamMap: convertToParamMap({}) } } },
         { provide: NgbModal, useValue: {} },
         { provide: VerifiedReviewsService, useValue: { eligibility: () => of({ canReview: true }) } },
       ],
     });
     TestBed.overrideComponent(MyNotesComponent, {
       set: { providers: [
-        { provide: RecordService, useValue: { getUserRecords: () => of(visits) } },
+        { provide: RecordService, useValue: { getUserRecords: () => of(visits), activeMobileVisitRequests: () => of({ code: 200, data: { items: [] } }) } },
         { provide: ScheduleService, useValue: {} },
       ] },
     });

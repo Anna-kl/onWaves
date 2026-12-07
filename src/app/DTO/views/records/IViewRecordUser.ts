@@ -12,6 +12,7 @@ import type { SavedBookingPrice } from '../../../profile-ba/helpers/booking-pric
 
 export interface IViewRecordUser extends INote{
   id: string;
+  negotiationRequestId?: string | null;
   isToday: boolean;
   businessProfile: IViewBusinessProfile;
   // status: RecordStatus;

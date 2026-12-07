@@ -1,15 +1,29 @@
+import { WorkLocationType } from '../../DTO/enums/workLocationType';
+
+export interface MobileVisitPoint {
+  workLocationId: string;
+  title?: string;
+  city?: string;
+  street?: string;
+  house?: string;
+  apartment?: string;
+}
+
 export interface MobileVisitQuote {
   serviceId: string;
   masterId: string;
   masterName: string;
   serviceName: string;
   city?: string;
+  locationType?: WorkLocationType;
+  points?: MobileVisitPoint[];
   duration: number;
   amount: number;
   offsetMinutes: number;
 }
 
 export interface MobileVisitAddress {
+  workLocationId?: string;
   city: string;
   street: string;
   house: string;
@@ -39,6 +53,16 @@ export interface MobileVisitListItem {
   updatedAt: string;
 }
 
+export interface ActiveMobileVisitItem {
+  id: string;
+  serviceName: string;
+  status: string;
+  masterName?: string | null;
+  masterAvatarUrl?: string | null;
+  visitTime?: string | null;
+  timeOptions?: number;
+}
+
 export interface MobileVisitRequest extends MobileVisitListItem {
   masterId: string;
   masterName: string;
@@ -57,7 +81,7 @@ export interface MobileVisitRequest extends MobileVisitListItem {
   endReason?: string;
   beforeMinutes: number;
   afterMinutes: number;
-  location: MobileVisitAddress;
+  location: MobileVisitAddress & { locationType?: WorkLocationType; title?: string };
   allowedActions: string[];
   requestedTimes: MobileVisitTime[];
   times: MobileVisitTime[];
@@ -66,7 +90,7 @@ export interface MobileVisitRequest extends MobileVisitListItem {
 
 export interface MobileVisitDraft {
   id: string;
-  authQuote?: { amount: number; duration: number; expiresAt: number };
+  authQuote?: { amount: number; duration: number; expiresAt: number; pointId?: string };
   location: MobileVisitAddress;
   times: MobileVisitTimeDraft[];
 }

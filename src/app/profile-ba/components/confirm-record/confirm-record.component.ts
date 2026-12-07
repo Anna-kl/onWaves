@@ -1213,7 +1213,7 @@ export class ConfirmRecordComponent implements OnInit, OnDestroy {
     });
     const point = this.activatedRoute.snapshot.queryParamMap.get('point');
     if (point) next['point'] = point;
-    for (const key of ['promoCampaign', 'award', 'services', 'hours', 'offerServices']) {
+    for (const key of ['promoCampaign', 'award', 'services', 'hours', 'offerServices', 'choosePoint']) {
       const value = this.activatedRoute.snapshot.queryParamMap.get(key);
       if (value) next[key] = value;
     }

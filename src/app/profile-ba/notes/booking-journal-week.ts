@@ -8,6 +8,7 @@ export interface JournalPeriod {
 
 export interface JournalVisit extends JournalPeriod {
   id: string;
+  negotiationRequestId?: string | null;
   client?: string | null;
   avatarUrl?: string | null;
   services: string[];

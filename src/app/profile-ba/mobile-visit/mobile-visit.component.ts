@@ -11,7 +11,9 @@ import { IResponse } from '../../DTO/classes/IResponse';
 import { LoginService } from '../../auth/login.service';
 import { RecordService } from '../../../services/record.service';
 import { ProfileService } from '../../../services/profile.service';
-import { MobileVisitDraft, MobileVisitListItem, MobileVisitQuote, MobileVisitRequest, MobileVisitTimeDraft } from './mobile-visit.models';
+import { MobileVisitDraft, MobileVisitListItem, MobileVisitPoint, MobileVisitQuote, MobileVisitRequest, MobileVisitTimeDraft } from './mobile-visit.models';
+
+import { WorkLocationType } from '../../DTO/enums/workLocationType';
 
 const emptyTime = (): MobileVisitTimeDraft => ({ date: '', start: '', readyBy: '' });
 const emptyDraft = (): MobileVisitDraft => ({
@@ -28,8 +30,8 @@ const emptyDraft = (): MobileVisitDraft => ({
 })
 export class MobileVisitComponent implements OnInit {
   readonly statuses: Record<string, string> = {
-    AwaitingMaster: 'Ждём ответа мастера', AwaitingClient: 'Ждём выбора клиентки', Booked: 'Выезд согласован',
-    Declined: 'Запрос закрыт', Withdrawn: 'Запрос отозван', Expired: 'Время вариантов прошло',
+    AwaitingMaster: 'Ждём ответа мастера', AwaitingClient: 'Ждём выбора клиентки', Booked: 'Запись согласована',
+    Declined: 'Запрос закрыт', Withdrawn: 'Запрос отозван', Expired: 'Время вариантов прошло', Canceled: 'Запись отменена',
   };
   readonly actions: Record<string, string> = {
     Requested: 'Отправлен запрос', Countered: 'Мастер предложил варианты', Booked: 'Подтверждена запись',
@@ -101,7 +103,14 @@ export class MobileVisitComponent implements OnInit {
               return;
             }
             this.quote = quote.data as MobileVisitQuote;
-            this.draft.location.city ||= this.quote.city ?? '';
+            if (this.fixedQuote) {
+              const points = this.quote.points ?? [];
+              const selected = this.draft.location.workLocationId || this.route.snapshot.queryParamMap.get('point');
+              this.draft.location.workLocationId = points.find(point => point.workLocationId === selected)?.workLocationId
+                ?? (points.length === 1 ? points[0].workLocationId : undefined);
+            } else {
+              this.draft.location.city ||= this.quote.city ?? '';
+            }
             this.resumeAfterSignIn();
           },
           error: () => this.failed(),
@@ -134,8 +143,14 @@ export class MobileVisitComponent implements OnInit {
   submit(): void {
     if (!this.quote || this.saving) return;
     const problem = this.validate(this.draft.times, this.quote.duration, this.quote.offsetMinutes);
-    if (problem || !this.draft.location.city.trim() || !this.draft.location.street.trim() || !this.draft.location.house.trim()) {
-      this.error = problem || 'Заполните город, улицу и дом.';
+    if (problem) {
+      this.error = problem;
+      return;
+    }
+    const address = this.draft.location;
+    if (this.fixedQuote ? !this.quote.points?.some(point => point.workLocationId === address.workLocationId)
+      : !address.city.trim() || !address.street.trim() || !address.house.trim()) {
+      this.error = this.fixedQuote ? 'Выберите точку приёма.' : 'Заполните город, улицу и дом.';
       return;
     }
     if (this.signedInAsMaster) {
@@ -144,7 +159,10 @@ export class MobileVisitComponent implements OnInit {
     }
     this.draft.id ||= crypto.randomUUID();
     if (!this.actorId) {
-      this.draft.authQuote = { amount: this.quote.amount, duration: this.quote.duration, expiresAt: Date.now() + 15 * 60_000 };
+      this.draft.authQuote = {
+        amount: this.quote.amount, duration: this.quote.duration, expiresAt: Date.now() + 15 * 60_000,
+        pointId: this.fixedQuote ? this.draft.location.workLocationId : undefined,
+      };
       this.rememberDraft();
       this.signIn();
       return;
@@ -165,8 +183,9 @@ export class MobileVisitComponent implements OnInit {
     delete this.draft.authQuote;
     this.rememberDraft();
     if (saved.expiresAt < Date.now()) return;
-    if (saved.amount !== this.quote.amount || saved.duration !== this.quote.duration) {
-      this.error = 'Условия услуги изменились. Сверьте цену и длительность перед отправкой.';
+    const pointChanged = this.fixedQuote && saved.pointId !== this.draft.location.workLocationId;
+    if (saved.amount !== this.quote.amount || saved.duration !== this.quote.duration || pointChanged) {
+      this.error = 'Условия услуги изменились. Сверьте цену, длительность и место перед отправкой.';
       return;
     }
     this.submit();
@@ -183,15 +202,20 @@ export class MobileVisitComponent implements OnInit {
   openCounter(): void {
     if (!this.request) return;
     this.counter = this.request.requestedTimes.filter(option => this.wall(option.date, option.start, this.request!.offsetMinutes) > Date.now())
-      .map(option => ({ date: option.date, start: option.start.slice(0, 5), readyBy: option.readyBy?.slice(0, 5) || '' }));
+      .map(option => ({ date: option.date, start: option.start.slice(0, 5) }));
     if (!this.counter.length) this.counter = [emptyTime()];
     this.amount = this.request.originalAmount;
     this.priceReason = '';
   }
 
+  preferredReadyBy(date: string): string | undefined {
+    return this.request?.requestedTimes.flatMap(option =>
+      option.date === date && option.readyBy ? [option.readyBy.slice(0, 5)] : []).sort()[0];
+  }
+
   counterSubmit(): void {
     if (!this.request || !this.counter) return;
-    const error = this.validate(this.counter, this.request.duration, this.request.offsetMinutes);
+    const error = this.validate(this.counter, this.request.duration, this.request.offsetMinutes, false);
     if (error || this.amount === null || (this.amount !== this.request.originalAmount && !this.priceReason.trim())) {
       this.error = error || 'Укажите окончательную цену и причину её изменения.';
       return;
@@ -205,11 +229,20 @@ export class MobileVisitComponent implements OnInit {
     this.change(this.closeAction, { revision: this.request.revision, reason: this.closeReason });
   }
 
+  get fixedQuote(): boolean { return this.quote?.locationType === WorkLocationType.Fixed; }
+  get fixedRequest(): boolean { return this.request?.location.locationType === WorkLocationType.Fixed; }
+
+  pointLabel(point: Omit<MobileVisitPoint, 'workLocationId'>): string {
+    return [point.title, point.city, point.street, point.house, point.apartment].filter(Boolean).join(', ');
+  }
+
   get isMaster(): boolean { return this.request?.masterId === this.actorId; }
+  get calendarDate(): string | null { return this.route.snapshot.queryParamMap.get('calendarDate'); }
   get chosen() { return this.request?.times.find(option => option.id === this.request?.acceptedTimeId); }
   status(status: string): string {
     if (this.isMaster && status === 'AwaitingMaster') return 'Нужен ваш ответ';
     if (!this.isMaster && status === 'AwaitingClient') return 'Выберите время';
+    if (status === 'Booked' && !this.fixedRequest) return 'Выезд согласован';
     return this.statuses[status] ?? status;
   }
 
@@ -290,13 +323,14 @@ export class MobileVisitComponent implements OnInit {
   private wall(date: string, start: string, offset: number): number {
     return Date.parse(`${date}T${start.slice(0, 5)}:00Z`) - offset * 60000;
   }
-  private validate(times: MobileVisitTimeDraft[], duration: number, offset: number): string {
+  private validate(times: MobileVisitTimeDraft[], duration: number, offset: number, checkReadyBy = true): string {
     const distinct = new Set(times.map(time => `${time.date}T${time.start}`));
     if (distinct.size !== times.length) return 'Уберите повторяющиеся варианты.';
     for (const time of times) {
       if (!time.date || !time.start || this.wall(time.date, time.start, offset) <= Date.now()) return 'Укажите будущие дату и время.';
       const end = this.endTime(time.start, duration);
-      if (end > '24:00' || (time.readyBy && end > time.readyBy)) return 'Услуга должна закончиться до указанного срока.';
+      if (end > '24:00') return 'Услуга должна закончиться в день начала.';
+      if (checkReadyBy && time.readyBy && end > time.readyBy) return 'Услуга должна закончиться до указанного срока.';
     }
     return '';
   }
